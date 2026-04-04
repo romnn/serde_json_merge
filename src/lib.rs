@@ -9,8 +9,8 @@ mod test;
 mod utils;
 
 pub use index::{Index, IndexRef, Path as IndexPath};
-pub use iter::dfs::{Dfs, Iter as DfsIter};
 pub use iter::Iter;
+pub use iter::dfs::{Dfs, Iter as DfsIter};
 #[cfg(feature = "merge")]
 pub use merge::{Merge, Union};
 #[cfg(feature = "sort")]

@@ -121,7 +121,7 @@ impl Sort for Value {
     where
         F: FnMut(&Value, &Value) -> Ordering,
     {
-        if let Value::Array(ref mut arr) = self {
+        if let Value::Array(arr) = self {
             arr.sort_by(cmp);
         }
     }
@@ -131,7 +131,7 @@ impl Sort for Value {
     where
         F: FnMut(&Value, &Value) -> Ordering,
     {
-        if let Value::Array(ref mut arr) = self {
+        if let Value::Array(arr) = self {
             arr.sort_unstable_by(cmp);
         }
     }

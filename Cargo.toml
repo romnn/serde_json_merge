@@ -1,7 +1,7 @@
 [package]
 name = "serde_json_merge"
 version = "0.0.6"
-edition = "2021"
+edition = "2024"
 authors = ["romnn <contact@romnn.com>"]
 description = "Merge, index, iterate, and sort a serde_json::Value (recursively)"
 license-file = "LICENSE"
@@ -36,7 +36,20 @@ sort = ["dep:ordered-float", "dep:indexmap"]
 rayon = ["dep:rayon", "dep:par-dfs"]
 
 [package.metadata.cargo-feature-combinations]
-denylist = ["default", "full"]
+exclude_features = ["default", "full"]
+
+[lints.rust]
+unsafe_code = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+unreachable = "deny"
+unimplemented = "deny"
+todo = "deny"
+indexing_slicing = "deny"
 
 [dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }

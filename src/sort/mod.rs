@@ -3,7 +3,7 @@ pub mod sortable_value;
 pub mod values;
 
 use super::index::Path as IndexPath;
-use super::iter::{dfs::Dfs, Iter, Traverser};
+use super::iter::{Iter, Traverser, dfs::Dfs};
 pub use keys::Sort as Keys;
 use serde_json::Value;
 pub use sortable_value::Ord as ValueOrd;

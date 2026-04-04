@@ -119,7 +119,7 @@ pub mod test {
     use crate::iter::dfs::Dfs;
     use itertools::Itertools;
     use pretty_assertions::assert_eq;
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
 
     #[test]
     fn union_all_custom_func() {

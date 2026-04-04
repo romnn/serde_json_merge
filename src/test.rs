@@ -1,5 +1,5 @@
-use crate::iter::{KeyValueIter, Traverser};
 use crate::IndexPath;
+use crate::iter::{KeyValueIter, Traverser};
 use serde_json::Value;
 use std::fmt;
 
@@ -40,6 +40,10 @@ impl fmt::Debug for Pattern<'_> {
     }
 }
 
+#[allow(
+    clippy::panic,
+    reason = "test assertion helper that is designed to panic on failure"
+)]
 pub fn assert_failed(
     left: &dyn fmt::Debug,
     op: &str,

@@ -1,8 +1,13 @@
-use criterion::{black_box, criterion_group};
+use criterion::criterion_group;
+use std::hint::black_box;
 use std::sync::LazyLock;
 
+#[allow(
+    clippy::expect_used,
+    reason = "static benchmark fixture is known to be valid JSON"
+)]
 static COMPLEX_JSON_1: LazyLock<serde_json::Value> =
-    LazyLock::new(|| serde_json::from_slice(include_bytes!("sample.json")).unwrap());
+    LazyLock::new(|| serde_json::from_slice(include_bytes!("sample.json")).expect("valid JSON"));
 
 fn configure_group<M>(group: &mut criterion::BenchmarkGroup<M>)
 where

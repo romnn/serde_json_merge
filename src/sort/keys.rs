@@ -157,7 +157,6 @@ impl Sort for Map<String, Value> {
         *self = self.clone().sorted_keys_unstable_by::<F>(cmp);
     }
 
-    #[must_use]
     fn sorted_keys_by<F>(self, cmp: &mut F) -> Self
     where
         F: FnMut(&IndexPath, &Value, &IndexPath, &Value) -> Ordering,
@@ -170,7 +169,6 @@ impl Sort for Map<String, Value> {
         entries.into_iter().collect()
     }
 
-    #[must_use]
     fn sorted_keys_unstable_by<F>(self, cmp: &mut F) -> Self
     where
         F: FnMut(&IndexPath, &Value, &IndexPath, &Value) -> Ordering,
@@ -221,7 +219,7 @@ impl Sort for Value {
     where
         F: FnMut(&IndexPath, &Value, &IndexPath, &Value) -> Ordering,
     {
-        if let Value::Object(ref mut map) = self {
+        if let Value::Object(map) = self {
             map.sort_keys_by(cmp);
         }
     }
@@ -230,7 +228,7 @@ impl Sort for Value {
     where
         F: FnMut(&IndexPath, &Value, &IndexPath, &Value) -> Ordering,
     {
-        if let Value::Object(ref mut map) = self {
+        if let Value::Object(map) = self {
             map.sort_keys_unstable_by(cmp);
         }
     }
@@ -268,13 +266,17 @@ impl Sort for Value {
 
 #[cfg(feature = "preserve_order")]
 #[cfg(test)]
+#[allow(
+    clippy::unreachable,
+    reason = "unreachable! in test comparators documents impossible branches"
+)]
 pub mod test {
     use super::*;
     use crate::index;
     use crate::iter::dfs::Dfs;
     use crate::test::assert_eq_ordered;
     use pretty_assertions::assert_eq;
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
 
     #[test]
     fn sort_keys() {

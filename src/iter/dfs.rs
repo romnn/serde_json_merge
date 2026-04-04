@@ -245,12 +245,20 @@ impl std::ops::DerefMut for IterMut<'_> {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::indexing_slicing,
+    reason = "panicking on out-of-bounds is acceptable in tests"
+)]
+#[allow(
+    clippy::unreachable,
+    reason = "unreachable! in test helpers documents impossible branches"
+)]
 pub mod test {
     use super::*;
     use crate::index;
     use crate::test::CollectCloned;
     use pretty_assertions::assert_eq;
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
 
     macro_rules! iter_rec {
         ( $value:expr, $depth:expr ) => {{
@@ -409,23 +417,28 @@ pub mod test {
             "values": [ true, 10, { "12": 1, "null": null } ]
         });
 
+        #[allow(
+            clippy::expect_used,
+            reason = "negating a valid f64 always produces a valid f64"
+        )]
         let invert_value = |_index: &IndexPath, val: &mut Value| {
             use serde_json::Number as Num;
             match val {
-                Value::Array(ref mut arr) => {
+                Value::Array(arr) => {
                     arr.reverse();
                 }
-                Value::String(ref mut s) => {
+                Value::String(s) => {
                     *s = s.chars().rev().collect::<String>();
                 }
-                Value::Bool(ref mut b) => {
+                Value::Bool(b) => {
                     *b = !*b;
                 }
-                Value::Number(ref mut n) => {
-                    let negated = if n.is_i64() || n.is_u64() {
-                        Num::from(-n.as_i64().unwrap())
-                    } else if n.is_f64() {
-                        Num::from_f64(-n.as_f64().unwrap()).unwrap()
+                Value::Number(n) => {
+                    let negated = if let Some(i) = n.as_i64() {
+                        Num::from(-i)
+                    } else if let Some(f) = n.as_f64() {
+                        Num::from_f64(-f)
+                            .expect("negated f64 should be representable as JSON number")
                     } else {
                         unreachable!("json numbers are i64, u64, or f64");
                     };
@@ -519,11 +532,11 @@ pub mod test {
         });
         let remove_entries = |_index: &IndexPath, val: &mut Value| {
             match val {
-                Value::Array(ref mut arr) => {
+                Value::Array(arr) => {
                     // remove items
                     arr.retain(|val| val != &json!("remove"));
                 }
-                Value::Object(ref mut map) => {
+                Value::Object(map) => {
                     map.remove("remove");
                 }
                 _ => {}
@@ -566,11 +579,11 @@ pub mod test {
         });
         let add_entries = |_index: &IndexPath, val: &mut Value| {
             match val {
-                Value::Array(ref mut arr) => {
+                Value::Array(arr) => {
                     // add a new entry
                     arr.push(json!({}));
                 }
-                Value::Object(ref mut map) => {
+                Value::Object(map) => {
                     // add a new entry
                     map.insert("new".into(), json!({}));
                 }

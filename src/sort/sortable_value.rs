@@ -1,5 +1,5 @@
 use crate::index::{IndexRef, Kind as IndexKind, Path as IndexPath};
-use crate::iter::{dfs::Dfs, Iter};
+use crate::iter::{Iter, dfs::Dfs};
 use ordered_float::OrderedFloat;
 use std::cmp::Ordering;
 
@@ -58,6 +58,10 @@ impl Value<'_> {
     }
 
     #[inline]
+    #[allow(
+        clippy::panic,
+        reason = "intentional panics matching IndexMut contract, documented in # Panics"
+    )]
     /// Gets or inserts value at `index` and returns a mutable reference to it.
     ///
     /// If the current value is `Value::Null`,

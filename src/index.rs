@@ -15,7 +15,7 @@ pub enum Kind<'a> {
 
 #[allow(clippy::module_name_repetitions)]
 pub trait JsonIndex: serde_json::value::Index + std::fmt::Display + std::fmt::Debug + Send {
-    fn kind(&self) -> Kind;
+    fn kind(&self) -> Kind<'_>;
 
     #[inline]
     fn eq(&self, other: &dyn JsonIndex) -> bool {
@@ -71,21 +71,21 @@ pub trait JsonIndex: serde_json::value::Index + std::fmt::Display + std::fmt::De
 
 impl JsonIndex for str {
     #[inline]
-    fn kind(&self) -> Kind {
+    fn kind(&self) -> Kind<'_> {
         Kind::ObjectKey(self)
     }
 }
 
 impl JsonIndex for String {
     #[inline]
-    fn kind(&self) -> Kind {
+    fn kind(&self) -> Kind<'_> {
         Kind::ObjectKey(self.as_str())
     }
 }
 
 impl JsonIndex for usize {
     #[inline]
-    fn kind(&self) -> Kind {
+    fn kind(&self) -> Kind<'_> {
         Kind::ArrayIndex(self)
     }
 }
@@ -96,7 +96,7 @@ where
     O: JsonIndex + Sized,
 {
     #[inline]
-    fn kind(&self) -> Kind {
+    fn kind(&self) -> Kind<'_> {
         JsonIndex::kind(*self)
     }
 }
@@ -223,7 +223,7 @@ impl Path {
     }
 
     #[inline]
-    pub fn iter(&self) -> std::slice::Iter<IndexRef> {
+    pub fn iter(&self) -> std::slice::Iter<'_, IndexRef> {
         self.0.iter()
     }
 
@@ -435,19 +435,27 @@ impl Index for Value {
     }
 }
 
+#[allow(
+    clippy::expect_used,
+    reason = "static regex pattern is known to be valid at compile time"
+)]
 pub static SPLIT_PATH_REGEX: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"((^/)|((?<!\\)/))").unwrap());
+    LazyLock::new(|| Regex::new(r"((^/)|((?<!\\)/))").expect("valid regex"));
 
 #[inline]
 pub fn split_path(path: &str) -> impl Iterator<Item = &str> + use<'_> {
     let finder = SPLIT_PATH_REGEX.find_iter(path);
-    let iter = utils::Split::new(finder).filter(|cap| !cap.trim().is_empty());
-    iter
+    utils::Split::new(finder).filter(|cap| !cap.trim().is_empty())
 }
 
 #[inline]
 pub fn is_integer(s: impl Borrow<str>) -> bool {
-    static IS_QUOTED_REGEX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\d+$").unwrap());
+    #[allow(
+        clippy::expect_used,
+        reason = "static regex pattern is known to be valid at compile time"
+    )]
+    static IS_QUOTED_REGEX: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^\d+$").expect("valid regex"));
     IS_QUOTED_REGEX.is_match(s.borrow()).unwrap_or(false)
 }
 
@@ -464,11 +472,15 @@ macro_rules! index {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::indexing_slicing,
+    reason = "panicking on out-of-bounds is acceptable in tests"
+)]
 pub mod test {
-    use super::{is_integer, split_path, Index, Kind};
+    use super::{Index, Kind, is_integer, split_path};
     use crate::test::ValueExt;
     use pretty_assertions::assert_eq;
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
     use std::collections::VecDeque;
     use std::sync::LazyLock;
 

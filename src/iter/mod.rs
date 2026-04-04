@@ -114,25 +114,25 @@ where
 }
 
 pub trait Iter {
-    fn iter<T>(&self) -> KeyValueIter<T>
+    fn iter<T>(&self) -> KeyValueIter<'_, T>
     where
         T: Traverser;
 
-    fn mutate<T>(&mut self) -> KeyValueMutator<T>
+    fn mutate<T>(&mut self) -> KeyValueMutator<'_, T>
     where
         T: Traverser;
 
-    fn iter_recursive<T>(&self) -> KeyValueIter<T>
+    fn iter_recursive<T>(&self) -> KeyValueIter<'_, T>
     where
         T: Traverser;
 
-    fn mutate_recursive<T>(&mut self) -> KeyValueMutator<T>
+    fn mutate_recursive<T>(&mut self) -> KeyValueMutator<'_, T>
     where
         T: Traverser;
 }
 
 impl Iter for Value {
-    fn iter<T>(&self) -> KeyValueIter<T>
+    fn iter<T>(&self) -> KeyValueIter<'_, T>
     where
         T: Traverser,
     {
@@ -145,7 +145,7 @@ impl Iter for Value {
         }
     }
 
-    fn mutate<T>(&mut self) -> KeyValueMutator<T>
+    fn mutate<T>(&mut self) -> KeyValueMutator<'_, T>
     where
         T: Traverser,
     {
@@ -158,7 +158,7 @@ impl Iter for Value {
         }
     }
 
-    fn iter_recursive<T>(&self) -> KeyValueIter<T>
+    fn iter_recursive<T>(&self) -> KeyValueIter<'_, T>
     where
         T: Traverser,
     {
@@ -171,7 +171,7 @@ impl Iter for Value {
         }
     }
 
-    fn mutate_recursive<T>(&mut self) -> KeyValueMutator<T>
+    fn mutate_recursive<T>(&mut self) -> KeyValueMutator<'_, T>
     where
         T: Traverser,
     {
