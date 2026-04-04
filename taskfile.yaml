@@ -90,7 +90,7 @@ tasks:
       # prettier-ignore
       - >-
         cargo clippy
-        --tests --benches --examples --all-features
+        --all-targets --all-features
         -- -Dclippy::all -Dclippy::pedantic {{.CLI_ARGS}}
 
   lint:fc:
@@ -98,8 +98,7 @@ tasks:
     cmds:
       # prettier-ignore
       - >-
-        cargo fc clippy
-        --tests --benches --examples --all-features
+        cargo fc clippy --all-targets
         -- -Dclippy::all -Dclippy::pedantic {{.CLI_ARGS}}
 
   lint:fix:
@@ -110,7 +109,7 @@ tasks:
       - >-
         cargo clippy
         --fix --allow-dirty --allow-staged
-        --tests --benches --examples --all-features
+        --all-targets --all-features
         -- -Dclippy::all -Dclippy::pedantic {{.CLI_ARGS}}
 
   lint:actions:
