@@ -1,16 +1,21 @@
+//! Union operations that preserve values while combining JSON structures.
+
 use super::Merge;
 use crate::index::Path as IndexPath;
 use crate::iter::Traverser;
 use serde_json::{Map, Value};
 use std::borrow::Borrow;
 
+/// Combines multiple JSON values without overwriting existing non-null values.
 pub trait Union: Sized {
+    /// Unions every value from `iter` using the default policy.
     #[must_use]
     fn union_all<T, V>(iter: impl IntoIterator<Item = V>) -> Self
     where
         T: Traverser,
         V: Borrow<Value>;
 
+    /// Unions every value from `iter` using a caller-provided policy.
     #[must_use]
     fn union_all_by<T, V, F>(iter: impl IntoIterator<Item = V>, union: &mut F) -> Self
     where
@@ -18,14 +23,17 @@ pub trait Union: Sized {
         V: Borrow<Value>,
         F: FnMut(&IndexPath, &mut Value, Option<&Value>) -> bool;
 
+    /// Unions immediate children from `other` into this value.
     fn union<T>(&mut self, other: &Self)
     where
         T: Traverser;
 
+    /// Unions all descendants from `other` into this value.
     fn union_recursive<T>(&mut self, other: &Self)
     where
         T: Traverser;
 
+    /// Returns this value after unioning immediate children from `other`.
     #[inline]
     #[must_use]
     fn into_union<T>(mut self, other: &Self) -> Self
@@ -36,6 +44,7 @@ pub trait Union: Sized {
         self
     }
 
+    /// Returns this value after recursively unioning `other`.
     #[inline]
     #[must_use]
     fn into_union_recursive<T>(mut self, other: &Self) -> Self
@@ -114,7 +123,7 @@ fn union_func(_idx: &IndexPath, this: &mut Value, other: Option<&Value>) -> bool
 }
 
 #[cfg(test)]
-pub mod test {
+mod test {
     use super::*;
     use crate::iter::dfs::Dfs;
     use itertools::Itertools;

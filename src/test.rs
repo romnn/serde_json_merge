@@ -1,6 +1,7 @@
 use crate::IndexPath;
 use crate::iter::{KeyValueIter, Traverser};
 use serde_json::Value;
+#[cfg(feature = "sort")]
 use std::fmt;
 
 pub trait ValueExt {
@@ -32,6 +33,7 @@ where
     }
 }
 
+#[cfg(feature = "sort")]
 #[allow(
     clippy::panic,
     reason = "test assertion helper that is designed to panic on failure"

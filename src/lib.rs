@@ -1,3 +1,9 @@
+#![cfg_attr(docsrs, feature(doc_auto_cfg))]
+//! Provides traversal, indexing, merging, and sorting for JSON values.
+//!
+//! The `merge` feature enables merge operations, and the `sort` feature enables
+//! key and value ordering operations.
+
 pub mod index;
 pub mod iter;
 #[cfg(feature = "merge")]

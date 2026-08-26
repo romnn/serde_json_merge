@@ -1,40 +1,53 @@
+//! Generic traversal traits and value iterators.
+
 pub mod dfs;
 use super::{Index, IndexPath};
 use serde_json::Value;
 
+/// Splits a traversal into independent work units for parallel execution.
 #[cfg(feature = "rayon")]
 pub trait ParallelTraverser: Sized {
+    /// Removes and returns a portion of the traversal when one is available.
     fn split(&mut self) -> Option<Self>;
 }
 
+/// Controls traversal state for JSON values.
 pub trait Traverser {
+    /// Creates a traversal with its default depth and limit.
     fn new() -> Self;
 
+    /// Sets the maximum number of visited values, or removes the limit with `None`.
     fn set_limit<L>(&mut self, limit: L)
     where
         L: Into<Option<usize>>;
 
+    /// Sets the maximum traversal depth, or removes the limit with `None`.
     fn set_depth<D>(&mut self, depth: D)
     where
         D: Into<Option<usize>>;
 
+    /// Applies a mutation to the next value and advances the traversal.
     fn mutate_then_next(
         &mut self,
         value: &mut Value,
         mutate: impl FnMut(&IndexPath, &mut Value),
     ) -> Option<IndexPath>;
 
+    /// Returns the next path in the traversal.
     fn next(&mut self, value: &Value) -> Option<IndexPath>;
 
+    /// Processes the next path and reports whether its children should be visited.
     fn process_next(
         &mut self,
         value: &Value,
         process: impl FnMut(&IndexPath, Option<&Value>) -> bool,
     ) -> Option<IndexPath>;
 
+    /// Resets the traversal to its initial state.
     fn reset(&mut self);
 }
 
+/// Iterates over paths and values discovered by a [`Traverser`].
 #[expect(
     clippy::module_name_repetitions,
     reason = "the type name distinguishes key-value traversal from other iterators"
@@ -97,6 +110,7 @@ where
 //     }
 // }
 
+/// Mutates each path and value discovered by a [`Traverser`].
 pub struct KeyValueMutator<'a, T> {
     inner: &'a mut Value,
     traverser: T,
@@ -106,6 +120,7 @@ impl<T> KeyValueMutator<'_, T>
 where
     T: Traverser,
 {
+    /// Applies a callback to every visited path and value.
     pub fn for_each(&mut self, mut func: impl FnMut(&IndexPath, &mut Value)) {
         self.traverser.reset();
         while self
@@ -116,19 +131,24 @@ where
     }
 }
 
+/// Provides bounded and recursive traversal methods for JSON values.
 pub trait Iter {
+    /// Iterates over immediate children using `T`.
     fn iter<T>(&self) -> KeyValueIter<'_, T>
     where
         T: Traverser;
 
+    /// Mutates immediate children using `T`.
     fn mutate<T>(&mut self) -> KeyValueMutator<'_, T>
     where
         T: Traverser;
 
+    /// Iterates recursively through all descendants using `T`.
     fn iter_recursive<T>(&self) -> KeyValueIter<'_, T>
     where
         T: Traverser;
 
+    /// Mutates recursively through all descendants using `T`.
     fn mutate_recursive<T>(&mut self) -> KeyValueMutator<'_, T>
     where
         T: Traverser;
@@ -189,7 +209,7 @@ impl Iter for Value {
 }
 
 #[cfg(test)]
-pub mod test {
+mod test {
     use super::*;
     use crate::index;
     use crate::iter::dfs::Dfs;

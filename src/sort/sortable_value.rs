@@ -1,8 +1,11 @@
+//! Borrowed sortable representations of JSON values.
+
 use crate::index::{IndexRef, Kind as IndexKind, Path as IndexPath};
 use crate::iter::{Iter, dfs::Dfs};
 use ordered_float::OrderedFloat;
 use std::cmp::Ordering;
 
+/// Stores sortable JSON object entries while preserving their keys.
 #[derive(Clone, Default, Debug)]
 pub struct Map<'a>(indexmap::IndexMap<String, Value<'a>>);
 
@@ -32,17 +35,25 @@ impl<'a> FromIterator<(String, Value<'a>)> for Map<'a> {
     }
 }
 
+/// Represents a JSON value in a form that can be ordered.
 #[derive(Clone, Debug, Ord, PartialOrd, PartialEq, Eq)]
 pub enum Value<'a> {
+    /// Represents JSON null.
     Null,
+    /// Represents a borrowed JSON boolean.
     Bool(&'a bool),
+    /// Represents a JSON number.
     Number(OrderedFloat<f64>),
+    /// Represents a borrowed JSON string.
     String(&'a str),
+    /// Represents a JSON array.
     Array(Vec<Value<'a>>),
+    /// Represents a JSON object.
     Object(Map<'a>),
 }
 
 impl Value<'_> {
+    /// Looks up one indexed child and returns `None` when the kind does not match.
     #[inline]
     pub fn get(&self, index: &IndexRef) -> Option<&Self> {
         match index.kind() {
@@ -57,23 +68,19 @@ impl Value<'_> {
         }
     }
 
+    /// Gets or inserts a child and returns a mutable reference to it.
+    ///
+    /// A null value is initialized as an object or array according to the index kind.
+    ///
+    /// # Panics
+    ///
+    /// Panics when an object index addresses a non-object value.
+    /// Panics when an array index addresses a non-array value or exceeds the array length.
     #[inline]
     #[allow(
         clippy::panic,
         reason = "intentional panics matching IndexMut contract, documented in # Panics"
     )]
-    /// Gets or inserts value at `index` and returns a mutable reference to it.
-    ///
-    /// If the current value is `Value::Null`,
-    /// the default value depending on the index type is inserted.
-    ///
-    /// # Panics
-    ///
-    /// Panics when
-    /// - using an array index to access a value other than `Value::Array`.
-    /// - using an array index that is out of bounds
-    /// - using an object index to access a value other than `Value::Object`.
-    ///
     pub fn get_or_insert(&mut self, index: &IndexRef) -> &mut Self {
         match index.kind() {
             IndexKind::ObjectKey(key) => {
@@ -180,7 +187,9 @@ impl<'a> PartialEq for Map<'a> {
     }
 }
 
+/// Provides ordering for JSON values and references to JSON values.
 pub trait Ord {
+    /// Compares two values using the crate's sortable representation.
     fn cmp(&self, other: &Self) -> Ordering;
 }
 
@@ -199,7 +208,7 @@ impl self::Ord for &serde_json::Value {
 }
 
 #[cfg(test)]
-pub mod test {
+mod test {
     use super::{Map as SMap, Value as SV};
     use pretty_assertions::assert_eq;
     use serde_json::json;

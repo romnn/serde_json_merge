@@ -1,47 +1,59 @@
+//! Value-sorting traits for JSON arrays.
+
 use super::sortable_value::Ord as ValueOrd;
 use crate::iter::{Iter, Traverser};
 use serde_json::Value;
 use std::cmp::Ordering;
 
+/// Sorts array values using caller-provided comparisons.
 pub trait Sort: Sized {
+    /// Sorts array values in place with a stable comparison.
     fn sort_values_by<F>(&mut self, cmp: &mut F)
     where
         F: FnMut(&Value, &Value) -> Ordering;
 
+    /// Sorts array values in place with an unstable comparison.
     fn sort_values_unstable_by<F>(&mut self, cmp: &mut F)
     where
         F: FnMut(&Value, &Value) -> Ordering;
 
+    /// Recursively sorts array values with a stable comparison.
     fn sort_values_by_recursive<T, F>(&mut self, cmp: &mut F)
     where
         T: Traverser,
         F: FnMut(&Value, &Value) -> Ordering;
 
+    /// Recursively sorts array values with an unstable comparison.
     fn sort_values_unstable_by_recursive<T, F>(&mut self, cmp: &mut F)
     where
         T: Traverser,
         F: FnMut(&Value, &Value) -> Ordering;
 
+    /// Sorts array values in their natural order.
     fn sort_values(&mut self) {
         self.sort_values_by(&mut |a: &Value, b: &Value| ValueOrd::cmp(a, b));
     }
 
+    /// Sorts array values in their natural order using an unstable sort.
     fn sort_values_unstable(&mut self) {
         self.sort_values_unstable_by(&mut |a: &Value, b: &Value| ValueOrd::cmp(a, b));
     }
 
+    /// Returns this value after sorting its array values.
     #[must_use]
     fn sorted_values(mut self) -> Self {
         self.sort_values();
         self
     }
 
+    /// Returns this value after unstably sorting its array values.
     #[must_use]
     fn sorted_values_unstable(mut self) -> Self {
         self.sort_values_unstable();
         self
     }
 
+    /// Returns this value after sorting its array values with `cmp`.
     #[must_use]
     fn sorted_values_by<F>(mut self, cmp: &mut F) -> Self
     where
@@ -51,6 +63,7 @@ pub trait Sort: Sized {
         self
     }
 
+    /// Returns this value after unstably sorting its array values with `cmp`.
     #[must_use]
     fn sorted_values_unstable_by<F>(mut self, cmp: &mut F) -> Self
     where
@@ -60,6 +73,7 @@ pub trait Sort: Sized {
         self
     }
 
+    /// Recursively sorts array values in their natural order.
     fn sort_values_recursive<T>(&mut self)
     where
         T: Traverser,
@@ -67,6 +81,7 @@ pub trait Sort: Sized {
         self.sort_values_by_recursive::<T, _>(&mut |a: &Value, b: &Value| ValueOrd::cmp(a, b));
     }
 
+    /// Recursively sorts array values in natural order using an unstable sort.
     fn sort_values_unstable_recursive<T>(&mut self)
     where
         T: Traverser,
@@ -76,6 +91,7 @@ pub trait Sort: Sized {
         });
     }
 
+    /// Returns this value after recursively sorting its array values.
     #[must_use]
     fn sorted_values_recursive<T>(mut self) -> Self
     where
@@ -85,6 +101,7 @@ pub trait Sort: Sized {
         self
     }
 
+    /// Returns this value after recursively unstably sorting its array values.
     #[must_use]
     fn sorted_values_unstable_recursive<T>(mut self) -> Self
     where
@@ -94,6 +111,7 @@ pub trait Sort: Sized {
         self
     }
 
+    /// Returns this value after recursively sorting its array values with `cmp`.
     #[must_use]
     fn sorted_values_by_recursive<T, F>(mut self, cmp: &mut F) -> Self
     where
@@ -104,6 +122,7 @@ pub trait Sort: Sized {
         self
     }
 
+    /// Returns this value after recursively unstably sorting its array values with `cmp`.
     #[must_use]
     fn sorted_values_unstable_by_recursive<T, F>(mut self, cmp: &mut F) -> Self
     where
@@ -160,7 +179,7 @@ impl Sort for Value {
 }
 
 #[cfg(test)]
-pub mod test {
+mod test {
     use super::*;
     use crate::iter::dfs::Dfs;
     use crate::sort::ValueOrd;

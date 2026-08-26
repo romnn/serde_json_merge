@@ -1,3 +1,5 @@
+//! Sorting operations for JSON object keys and array values.
+
 pub mod keys;
 pub mod sortable_value;
 pub mod values;
@@ -9,11 +11,9 @@ use serde_json::Value;
 pub use sortable_value::Ord as ValueOrd;
 pub use values::Sort as Values;
 
-/// Ordered `PartialEq`
-///
-/// Iterates over all entries and check for equal values and indices
-///
+/// Compares values while preserving traversal order.
 pub trait PartialEqOrdered {
+    /// Compares values and their paths in traversal order.
     fn eq(&self, other: &Self) -> bool;
 }
 
@@ -31,13 +31,16 @@ impl PartialEqOrdered for &Value {
     }
 }
 
+/// Sorts object keys and array values.
 pub trait Sort: Keys + Values {
+    /// Sorts keys and values in place.
     #[inline]
     fn sort(&mut self) {
         self.sort_keys();
         self.sort_values();
     }
 
+    /// Recursively sorts keys and values in place.
     #[inline]
     fn sort_recursive<T>(&mut self)
     where
@@ -47,12 +50,14 @@ pub trait Sort: Keys + Values {
         self.sort_values_recursive::<T>();
     }
 
+    /// Sorts keys and values in place using unstable ordering.
     #[inline]
     fn sort_unstable(&mut self) {
         self.sort_keys_unstable();
         self.sort_values_unstable();
     }
 
+    /// Recursively sorts keys and values in place using unstable ordering.
     #[inline]
     fn sort_unstable_recursive<T>(&mut self)
     where
@@ -62,6 +67,7 @@ pub trait Sort: Keys + Values {
         self.sort_values_unstable_recursive::<T>();
     }
 
+    /// Returns the sorted value.
     #[inline]
     #[must_use]
     fn sorted(mut self) -> Self {
@@ -69,6 +75,7 @@ pub trait Sort: Keys + Values {
         self
     }
 
+    /// Returns the recursively sorted value.
     #[inline]
     #[must_use]
     fn sorted_recursive<T>(mut self) -> Self
@@ -79,6 +86,7 @@ pub trait Sort: Keys + Values {
         self
     }
 
+    /// Returns the unstably sorted value.
     #[inline]
     #[must_use]
     fn sorted_unstable(mut self) -> Self {
@@ -86,6 +94,7 @@ pub trait Sort: Keys + Values {
         self
     }
 
+    /// Returns the recursively unstably sorted value.
     #[inline]
     #[must_use]
     fn sorted_unstable_recursive<T>(mut self) -> Self
@@ -100,7 +109,7 @@ pub trait Sort: Keys + Values {
 impl Sort for Value {}
 
 #[cfg(test)]
-pub mod test {
+mod test {
 
     #[cfg(feature = "preserve_order")]
     #[test]

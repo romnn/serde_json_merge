@@ -1,47 +1,59 @@
+//! Key-sorting traits for JSON objects.
+
 use super::IndexPath;
 use crate::iter::{Iter, Traverser};
 use serde_json::{Map, Value};
 use std::cmp::Ordering;
 
+/// Sorts object keys using caller-provided path-aware comparisons.
 pub trait Sort: Sized {
+    /// Sorts keys in place with a stable comparison.
     fn sort_keys_by<F>(&mut self, cmp: &mut F)
     where
         F: FnMut(&IndexPath, &Value, &IndexPath, &Value) -> Ordering;
 
+    /// Sorts keys in place with an unstable comparison.
     fn sort_keys_unstable_by<F>(&mut self, cmp: &mut F)
     where
         F: FnMut(&IndexPath, &Value, &IndexPath, &Value) -> Ordering;
 
+    /// Recursively sorts keys with a stable comparison.
     fn sort_keys_by_recursive<T, F>(&mut self, cmp: &mut F)
     where
         T: Traverser,
         F: FnMut(&IndexPath, &Value, &IndexPath, &Value) -> Ordering;
 
+    /// Recursively sorts keys with an unstable comparison.
     fn sort_keys_unstable_by_recursive<T, F>(&mut self, cmp: &mut F)
     where
         T: Traverser,
         F: FnMut(&IndexPath, &Value, &IndexPath, &Value) -> Ordering;
 
+    /// Sorts keys in their natural path order.
     fn sort_keys(&mut self) {
         self.sort_keys_by(&mut |ak: &IndexPath, _, bk: &IndexPath, _| Ord::cmp(&ak, &bk));
     }
 
+    /// Sorts keys in their natural path order using an unstable sort.
     fn sort_keys_unstable(&mut self) {
         self.sort_keys_unstable_by(&mut |ak: &IndexPath, _, bk: &IndexPath, _| Ord::cmp(&ak, &bk));
     }
 
+    /// Returns this value after sorting its keys.
     #[must_use]
     fn sorted_keys(mut self) -> Self {
         self.sort_keys();
         self
     }
 
+    /// Returns this value after unstably sorting its keys.
     #[must_use]
     fn sorted_keys_unstable(mut self) -> Self {
         self.sort_keys_unstable();
         self
     }
 
+    /// Returns this value after sorting its keys with `cmp`.
     #[must_use]
     fn sorted_keys_by<F>(mut self, cmp: &mut F) -> Self
     where
@@ -51,6 +63,7 @@ pub trait Sort: Sized {
         self
     }
 
+    /// Returns this value after unstably sorting its keys with `cmp`.
     #[must_use]
     fn sorted_keys_unstable_by<F>(mut self, cmp: &mut F) -> Self
     where
@@ -60,6 +73,7 @@ pub trait Sort: Sized {
         self
     }
 
+    /// Recursively sorts keys in their natural path order.
     fn sort_keys_recursive<T>(&mut self)
     where
         T: Traverser,
@@ -69,6 +83,7 @@ pub trait Sort: Sized {
         });
     }
 
+    /// Recursively sorts keys in natural path order using an unstable sort.
     fn sort_keys_unstable_recursive<T>(&mut self)
     where
         T: Traverser,
@@ -78,6 +93,7 @@ pub trait Sort: Sized {
         );
     }
 
+    /// Returns this value after recursively sorting its keys.
     #[must_use]
     fn sorted_keys_recursive<T>(mut self) -> Self
     where
@@ -87,6 +103,7 @@ pub trait Sort: Sized {
         self
     }
 
+    /// Returns this value after recursively unstably sorting its keys.
     #[must_use]
     fn sorted_keys_unstable_recursive<T>(mut self) -> Self
     where
@@ -96,6 +113,7 @@ pub trait Sort: Sized {
         self
     }
 
+    /// Returns this value after recursively sorting its keys with `cmp`.
     #[must_use]
     fn sorted_keys_by_recursive<T, F>(mut self, cmp: &mut F) -> Self
     where
@@ -106,6 +124,7 @@ pub trait Sort: Sized {
         self
     }
 
+    /// Returns this value after recursively unstably sorting its keys with `cmp`.
     #[must_use]
     fn sorted_keys_unstable_by_recursive<T, F>(mut self, cmp: &mut F) -> Self
     where
@@ -270,7 +289,7 @@ impl Sort for Value {
     clippy::unreachable,
     reason = "unreachable! in test comparators documents impossible branches"
 )]
-pub mod test {
+mod test {
     use super::*;
     use crate::index;
     use crate::iter::dfs::Dfs;

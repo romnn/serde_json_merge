@@ -1,8 +1,11 @@
+//! Depth-first traversal of JSON values.
+
 use super::{KeyValueIter, KeyValueMutator, Traverser};
 use crate::{Index, IndexPath};
 use serde_json::Value;
 use std::collections::VecDeque;
 
+/// Traverses a JSON value in depth-first order.
 #[derive(Clone)]
 pub struct Dfs {
     queue: VecDeque<(usize, IndexPath)>,
@@ -163,10 +166,12 @@ impl Traverser for Dfs {
     }
 }
 
+/// Iterates over a JSON value using depth-first traversal.
 #[derive(Clone)]
 pub struct Iter<'a>(KeyValueIter<'a, Dfs>);
 
 impl<'a> Iter<'a> {
+    /// Creates a depth-first iterator over `value`.
     #[inline]
     #[must_use]
     pub fn new(value: &'a Value) -> Self {
@@ -177,6 +182,7 @@ impl<'a> Iter<'a> {
         })
     }
 
+    /// Limits traversal to the supplied maximum depth.
     #[inline]
     #[must_use]
     pub fn depth(mut self, depth: impl Into<Option<usize>>) -> Self {
@@ -184,6 +190,7 @@ impl<'a> Iter<'a> {
         self
     }
 
+    /// Limits traversal to the supplied number of visited values.
     #[inline]
     #[must_use]
     pub fn limit(mut self, limit: impl Into<Option<usize>>) -> Self {
@@ -201,9 +208,11 @@ impl<'a> IntoIterator for Iter<'a> {
     }
 }
 
+/// Mutates a JSON value using depth-first traversal.
 pub struct IterMut<'a>(KeyValueMutator<'a, Dfs>);
 
 impl<'a> IterMut<'a> {
+    /// Creates a mutable depth-first iterator over `value`.
     #[inline]
     #[must_use]
     pub fn new(value: &'a mut Value) -> Self {
@@ -214,6 +223,7 @@ impl<'a> IterMut<'a> {
         })
     }
 
+    /// Limits mutation to the supplied maximum depth.
     #[inline]
     #[must_use]
     pub fn depth(mut self, depth: impl Into<Option<usize>>) -> Self {
@@ -221,6 +231,7 @@ impl<'a> IterMut<'a> {
         self
     }
 
+    /// Limits mutation to the supplied number of visited values.
     #[inline]
     #[must_use]
     pub fn limit(mut self, limit: impl Into<Option<usize>>) -> Self {
@@ -252,7 +263,7 @@ impl std::ops::DerefMut for IterMut<'_> {
     clippy::unreachable,
     reason = "unreachable! in test helpers documents impossible branches"
 )]
-pub mod test {
+mod test {
     use super::*;
     use crate::index;
     use crate::test::CollectCloned;

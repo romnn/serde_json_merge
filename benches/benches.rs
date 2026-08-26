@@ -1,3 +1,5 @@
+//! Criterion benchmarks for the crate's traversal, merge, and sort operations.
+
 use criterion::criterion_group;
 use std::hint::black_box;
 use std::sync::LazyLock;

@@ -1,3 +1,5 @@
+//! Index paths and lookup operations for JSON values.
+
 use super::utils;
 use fancy_regex::Regex;
 use serde_json::Value;
@@ -7,34 +9,43 @@ use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 use std::sync::LazyLock;
 
+/// Identifies whether an index selects an object key or an array position.
 #[derive(Hash, PartialOrd, Ord, PartialEq, Eq, Debug, Clone, Copy)]
 pub enum Kind<'a> {
+    /// Selects an object member by its string key.
     ObjectKey(&'a str),
+    /// Selects an array element by its numeric position.
     ArrayIndex(&'a usize),
 }
 
+/// Provides a common index representation for JSON object keys and array positions.
 #[expect(
     clippy::module_name_repetitions,
     reason = "the public trait name remains clear without its module qualifier"
 )]
 pub trait JsonIndex: serde_json::value::Index + std::fmt::Display + std::fmt::Debug + Send {
+    /// Returns the key or position represented by this index.
     fn kind(&self) -> Kind<'_>;
 
+    /// Compares this index with another index for equality.
     #[inline]
     fn eq(&self, other: &dyn JsonIndex) -> bool {
         PartialEq::eq(&self.kind(), &other.kind())
     }
 
+    /// Performs a partial ordering comparison with another index.
     #[inline]
     fn partial_cmp(&self, other: &dyn JsonIndex) -> Option<Ordering> {
         PartialOrd::partial_cmp(&self.kind(), &other.kind())
     }
 
+    /// Orders this index against another index.
     #[inline]
     fn cmp(&self, other: &dyn JsonIndex) -> Ordering {
         Ord::cmp(&self.kind(), &other.kind())
     }
 
+    /// Returns the object key when this index selects an object member.
     #[inline]
     fn try_as_object_key(&self) -> Option<&str> {
         match self.kind() {
@@ -43,6 +54,7 @@ pub trait JsonIndex: serde_json::value::Index + std::fmt::Display + std::fmt::De
         }
     }
 
+    /// Returns the array position when this index selects an array element.
     #[inline]
     fn try_as_array_index(&self) -> Option<&usize> {
         match self.kind() {
@@ -51,21 +63,25 @@ pub trait JsonIndex: serde_json::value::Index + std::fmt::Display + std::fmt::De
         }
     }
 
+    /// Reports whether this index selects an array element.
     #[inline]
     fn is_array_index(&self) -> bool {
         self.try_as_array_index().is_some()
     }
 
+    /// Reports whether this index selects an object member.
     #[inline]
     fn is_object_key(&self) -> bool {
         self.try_as_object_key().is_some()
     }
 
+    /// Clones the object key when this index selects an object member.
     #[inline]
     fn try_into_object_key(&self) -> Option<String> {
         self.try_as_object_key().map(ToOwned::to_owned)
     }
 
+    /// Copies the array position when this index selects an array element.
     #[inline]
     fn try_into_array_index(&self) -> Option<usize> {
         self.try_as_array_index().map(ToOwned::to_owned)
@@ -134,12 +150,14 @@ impl Ord for dyn JsonIndex + '_ {
     }
 }
 
+/// Reference-counted index value used by [`Path`].
 #[expect(
     clippy::module_name_repetitions,
     reason = "the alias is re-exported at the crate root without its module qualifier"
 )]
 pub type IndexRef = Rc<dyn JsonIndex>;
 
+/// Represents a sequence of object keys and array positions.
 #[derive(Hash, PartialEq, Eq, Ord, PartialOrd, Clone, Default)]
 pub struct Path(Vec<IndexRef>);
 
@@ -208,12 +226,14 @@ impl<'a> IntoIterator for &'a Path {
 }
 
 impl Path {
+    /// Creates an empty path.
     #[inline]
     #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
 
+    /// Appends another path and returns the combined path.
     #[inline]
     #[must_use]
     pub fn join(mut self, other: &Path) -> Self {
@@ -221,6 +241,7 @@ impl Path {
         self
     }
 
+    /// Creates a path containing one index.
     #[inline]
     #[must_use]
     pub fn new(index: impl JsonIndex + 'static) -> Self {
@@ -228,28 +249,33 @@ impl Path {
         Self::from_iter([index])
     }
 
+    /// Iterates over the indices in this path in traversal order.
     #[inline]
     pub fn iter(&self) -> std::slice::Iter<'_, IndexRef> {
         self.0.iter()
     }
 
+    /// Appends one index to this path.
     #[inline]
     pub fn add(&mut self, index: impl JsonIndex + 'static) {
         self.0.push(Rc::new(index));
     }
 
+    /// Returns the number of indices in this path.
     #[inline]
     #[must_use]
     pub fn depth(&self) -> usize {
         self.0.len()
     }
 
+    /// Reports whether the final index selects an object member.
     #[inline]
     #[must_use]
     pub fn is_object_key(&self) -> bool {
         self.0.last().is_some_and(|idx| idx.is_object_key())
     }
 
+    /// Reports whether the final index selects an array element.
     #[inline]
     #[must_use]
     pub fn is_array_key(&self) -> bool {
@@ -310,31 +336,40 @@ impl std::ops::IndexMut<Path> for Value {
     }
 }
 
+/// Provides path-based access to a value type.
 pub trait Index {
+    /// The value type addressed by this index implementation.
     type Value;
+
+    /// Looks up a slash-delimited path and returns `None` when it is absent.
     fn get_path<S>(&self, path: S) -> Option<&Self::Value>
     where
         S: Borrow<str>;
 
+    /// Looks up a slash-delimited path mutably and returns `None` when it is absent.
     fn get_path_mut<S>(&mut self, path: S) -> Option<&mut Self::Value>
     where
         S: Borrow<str>;
 
+    /// Looks up a sequence of string path components.
     fn get_path_iter<P>(&self, path_iter: P) -> Option<&Self::Value>
     where
         P: IntoIterator,
         P::Item: Borrow<str>;
 
+    /// Looks up a sequence of string path components mutably.
     fn get_path_iter_mut<P>(&mut self, path_iter: P) -> Option<&mut Self::Value>
     where
         P: IntoIterator,
         P::Item: Borrow<str>;
 
+    /// Looks up a sequence of typed indices.
     fn get_index<I>(&self, indices: I) -> Option<&Self::Value>
     where
         I: IntoIterator,
         I::Item: Borrow<IndexRef>;
 
+    /// Looks up a sequence of typed indices mutably.
     fn get_index_mut<I>(&mut self, indices: I) -> Option<&mut Self::Value>
     where
         I: IntoIterator,
@@ -435,6 +470,7 @@ impl Index for Value {
     }
 }
 
+/// Matches slash-delimited paths while respecting escaped separators.
 #[allow(
     clippy::expect_used,
     reason = "static regex pattern is known to be valid at compile time"
@@ -442,12 +478,14 @@ impl Index for Value {
 pub static SPLIT_PATH_REGEX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"((^/)|((?<!\\)/))").expect("valid regex"));
 
+/// Splits a slash-delimited path into non-empty components.
 #[inline]
 pub fn split_path(path: &str) -> impl Iterator<Item = &str> + use<'_> {
     let finder = SPLIT_PATH_REGEX.find_iter(path);
     utils::Split::new(finder).filter(|cap| !cap.trim().is_empty())
 }
 
+/// Reports whether a string contains only decimal digits.
 #[inline]
 pub fn is_integer(s: impl Borrow<str>) -> bool {
     #[allow(
@@ -459,6 +497,7 @@ pub fn is_integer(s: impl Borrow<str>) -> bool {
     IS_QUOTED_REGEX.is_match(s.borrow()).unwrap_or(false)
 }
 
+/// Builds a [`Path`] from zero or more object keys or array positions.
 #[macro_export]
 macro_rules! index {
     ( $( $idx:expr ),* ) => {{
@@ -479,7 +518,7 @@ macro_rules! index {
     clippy::indexing_slicing,
     reason = "panicking on out-of-bounds is acceptable in tests"
 )]
-pub mod test {
+mod test {
     use super::{Index, Kind, is_integer, split_path};
     use crate::test::ValueExt;
     use pretty_assertions::assert_eq;

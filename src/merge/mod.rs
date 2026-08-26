@@ -1,3 +1,5 @@
+//! Recursive and non-recursive merge operations for JSON values.
+
 pub mod union;
 
 use crate::index::{Index, Path as IndexPath};
@@ -5,25 +7,31 @@ use crate::iter::Traverser;
 use serde_json::Value;
 pub use union::Union;
 
+/// Merges one JSON value into another.
 pub trait Merge: Sized {
+    /// Merges immediate children from `other` into this value.
     fn merge<T>(&mut self, other: &Self)
     where
         T: Traverser;
 
+    /// Merges all descendants from `other` into this value.
     fn merge_recursive<T>(&mut self, other: &Self)
     where
         T: Traverser;
 
+    /// Merges immediate children using a caller-provided policy.
     fn merge_by<T, F>(&mut self, other: &Self, merge: &mut F)
     where
         T: Traverser,
         F: FnMut(&IndexPath, &mut Value, Option<&Value>) -> bool;
 
+    /// Merges all descendants using a caller-provided policy.
     fn merge_by_recursive<T, F>(&mut self, other: &Self, merge: &mut F)
     where
         T: Traverser,
         F: FnMut(&IndexPath, &mut Value, Option<&Value>) -> bool;
 
+    /// Returns this value after merging immediate children from `other`.
     #[inline]
     #[must_use]
     fn merged<T>(mut self, other: &Self) -> Self
@@ -34,6 +42,7 @@ pub trait Merge: Sized {
         self
     }
 
+    /// Returns this value after recursively merging `other`.
     #[inline]
     #[must_use]
     fn merged_recursive<T>(mut self, other: &Self) -> Self
@@ -44,6 +53,7 @@ pub trait Merge: Sized {
         self
     }
 
+    /// Returns this value after applying a custom merge policy to immediate children.
     #[inline]
     #[must_use]
     fn merged_by<T, F>(mut self, other: &Self, merge: &mut F) -> Self
@@ -55,6 +65,7 @@ pub trait Merge: Sized {
         self
     }
 
+    /// Returns this value after applying a custom policy recursively.
     #[inline]
     #[must_use]
     fn merged_by_recursive<T, F>(mut self, other: &Self, merge: &mut F) -> Self
@@ -158,7 +169,7 @@ fn merge_func(_idx: &IndexPath, this: &mut Value, other: Option<&Value>) -> bool
 }
 
 #[cfg(test)]
-pub mod test {
+mod test {
     use super::Merge;
     use crate::iter::dfs::Dfs;
     use pretty_assertions::assert_eq;
