@@ -1,11 +1,13 @@
 #[derive(Debug)]
 pub struct Split<'r, 't> {
-    finder: fancy_regex::Matches<'r, 't>,
+    // fancy-regex 0.19 made `Matches` generic over its haystack (`S: Input + ?Sized`); paths are
+    // always searched as `&str` here.
+    finder: fancy_regex::Matches<'r, 't, str>,
     last: usize,
 }
 
 impl<'r, 't> Split<'r, 't> {
-    pub fn new(finder: fancy_regex::Matches<'r, 't>) -> Self {
+    pub fn new(finder: fancy_regex::Matches<'r, 't, str>) -> Self {
         Self { finder, last: 0 }
     }
 }
