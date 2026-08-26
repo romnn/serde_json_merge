@@ -35,7 +35,10 @@ pub trait Traverser {
     fn reset(&mut self);
 }
 
-#[allow(clippy::module_name_repetitions)]
+#[expect(
+    clippy::module_name_repetitions,
+    reason = "the type name distinguishes key-value traversal from other iterators"
+)]
 #[derive(Clone)]
 pub struct KeyValueIter<'a, T> {
     inner: &'a Value,

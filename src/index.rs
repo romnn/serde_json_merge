@@ -13,7 +13,10 @@ pub enum Kind<'a> {
     ArrayIndex(&'a usize),
 }
 
-#[allow(clippy::module_name_repetitions)]
+#[expect(
+    clippy::module_name_repetitions,
+    reason = "the public trait name remains clear without its module qualifier"
+)]
 pub trait JsonIndex: serde_json::value::Index + std::fmt::Display + std::fmt::Debug + Send {
     fn kind(&self) -> Kind<'_>;
 
@@ -131,7 +134,10 @@ impl Ord for dyn JsonIndex + '_ {
     }
 }
 
-#[allow(clippy::module_name_repetitions)]
+#[expect(
+    clippy::module_name_repetitions,
+    reason = "the alias is re-exported at the crate root without its module qualifier"
+)]
 pub type IndexRef = Rc<dyn JsonIndex>;
 
 #[derive(Hash, PartialEq, Eq, Ord, PartialOrd, Clone, Default)]
@@ -346,10 +352,7 @@ impl Index for Value {
     {
         let mut val: Option<&'a Value> = Some(self);
         for index in indices {
-            val = match val {
-                Some(v) => v.get(index.borrow().as_ref()),
-                None => return None,
-            };
+            val = val?.get(index.borrow().as_ref());
         }
         val
     }
@@ -362,10 +365,7 @@ impl Index for Value {
     {
         let mut val: Option<&'a mut Value> = Some(self);
         for index in indices {
-            val = match val {
-                Some(v) => v.get_mut(index.borrow().as_ref()),
-                None => return None,
-            };
+            val = val?.get_mut(index.borrow().as_ref());
         }
         val
     }
@@ -462,7 +462,10 @@ pub fn is_integer(s: impl Borrow<str>) -> bool {
 #[macro_export]
 macro_rules! index {
     ( $( $idx:expr ),* ) => {{
-        #[allow(unused_mut)]
+        #[allow(
+            unused_mut,
+            reason = "zero-segment invocations do not mutate the path"
+        )]
         let mut index = $crate::index::Path::empty();
         $(
             index.add($idx);

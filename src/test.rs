@@ -32,14 +32,6 @@ where
     }
 }
 
-struct Pattern<'a>(&'a str);
-
-impl fmt::Debug for Pattern<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.0)
-    }
-}
-
 #[allow(
     clippy::panic,
     reason = "test assertion helper that is designed to panic on failure"
@@ -63,46 +55,6 @@ pub fn assert_failed(
         ),
     }
 }
-
-#[allow(dead_code)]
-pub fn assert_matches_failed<T: fmt::Debug + ?Sized>(
-    left: &T,
-    right: &str,
-    args: Option<fmt::Arguments<'_>>,
-) -> ! {
-    assert_failed(&left, "matches", &Pattern(right), args);
-}
-
-#[allow(unused_macros)]
-macro_rules! assert_matches {
-    ($left:expr, $(|)? $( $pattern:pat_param )|+ $( if $guard: expr )? $(,)?) => {
-        match $left {
-            $( $pattern )|+ $( if $guard )? => {}
-            ref left_val => {
-                $crate::test::assert_matches_failed(
-                    left_val,
-                    std::stringify!($($pattern)|+ $(if $guard)?),
-                    std::option::Option::None
-                );
-            }
-        }
-    };
-    ($left:expr, $(|)? $( $pattern:pat_param )|+ $( if $guard: expr )?, $($arg:tt)+) => {
-        match $left {
-            $( $pattern )|+ $( if $guard )? => {}
-            ref left_val => {
-                $crate::test::assert_matches_failed(
-                    left_val,
-                    std::stringify!($($pattern)|+ $(if $guard)?),
-                    std::option::Option::Some(std::format_args!($($arg)+))
-                );
-            }
-        }
-    };
-}
-
-#[allow(unused_imports)]
-pub(crate) use assert_matches;
 
 #[cfg(feature = "sort")]
 macro_rules! assert_eq_ordered {

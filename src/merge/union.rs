@@ -176,7 +176,10 @@ pub mod test {
 
         let mut custom_union_func =
             |_idx: &IndexPath, this: &mut Value, other: Option<&Value>| -> bool {
-                #[allow(clippy::match_same_arms)]
+                #[expect(
+                    clippy::match_same_arms,
+                    reason = "separate arms document distinct merge policies"
+                )]
                 match (this, other) {
                     // add new fields when merging two objects
                     (&mut Value::Object(ref mut this), Some(Value::Object(other))) => {

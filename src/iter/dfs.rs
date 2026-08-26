@@ -163,7 +163,6 @@ impl Traverser for Dfs {
     }
 }
 
-#[allow(clippy::module_name_repetitions)]
 #[derive(Clone)]
 pub struct Iter<'a>(KeyValueIter<'a, Dfs>);
 

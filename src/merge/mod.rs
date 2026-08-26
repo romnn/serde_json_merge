@@ -178,7 +178,6 @@ pub mod test {
     fn merge_array_object() {
         let base = json!([{"value": "a"}, {"value": "b"}]);
         let merge = json!([{"value": "b"}, {"value": "c"}]);
-        dbg!(base.clone().merged_recursive::<Dfs>(&merge));
         assert_eq!(
             &base.merged_recursive::<Dfs>(&merge),
             &json!([
