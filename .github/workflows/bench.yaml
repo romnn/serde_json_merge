@@ -1,21 +1,40 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/SchemaStore/schemastore/refs/heads/master/src/schemas/json/github-workflow.json
 name: bench
 on: [push, pull_request]
 
+env:
+  MISE_GITHUB_TOKEN: ${{ github.token }}
+  MISE_AUTO_INSTALL: "0"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    name: benchmark
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Install cargo criterion
-        run: cargo install cargo-criterion
-      - name: Benchmark
-        run: cargo criterion --features full
-      - name: Publish benchmark report
-        uses: JamesIves/github-pages-deploy-action@3.7.1
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v4
         with:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BRANCH: gh-pages
-          FOLDER: target/criterion/reports/
-          CLEAN: true
+          install: false
+          cache: true
+          env: false
+      - run: mise install task
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - name: Benchmark
+        run: task bench
+      - name: Publish benchmark report
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          branch: gh-pages
+          folder: target/criterion/reports/
+          clean: true

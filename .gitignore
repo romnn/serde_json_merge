@@ -1,12 +1,13 @@
 .DS_Store
+/target/
+/.task/
+.cooldown.lock
 **/node_modules
 **/dist
 **/kubeconfig.yml
 **/originals
 **/test_originals
-/target
-
-# local env files
+# Local environment files
 .env.local
 .env.*.local
 

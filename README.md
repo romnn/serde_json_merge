@@ -1,6 +1,6 @@
 ## serde_json_merge
 
-[<img alt="build status" src="https://img.shields.io/github/actions/workflow/status/romnn/serde_json_merge/build.yaml?branch=main&label=build">](https://github.com/romnn/serde_json_merge/actions/workflows/build.yaml)
+[<img alt="lint status" src="https://img.shields.io/github/actions/workflow/status/romnn/serde_json_merge/lint.yaml?branch=main&label=lint">](https://github.com/romnn/serde_json_merge/actions/workflows/lint.yaml)
 [<img alt="test status" src="https://img.shields.io/github/actions/workflow/status/romnn/serde_json_merge/test.yaml?branch=main&label=test">](https://github.com/romnn/serde_json_merge/actions/workflows/test.yaml)
 [<img alt="benchmarks" src="https://img.shields.io/github/actions/workflow/status/romnn/serde_json_merge/bench.yaml?branch=main&label=bench">](https://romnn.github.io/serde_json_merge/)
 [<img alt="crates.io" src="https://img.shields.io/crates/v/serde_json_merge">](https://crates.io/crates/serde_json_merge)
@@ -33,9 +33,7 @@ cargo run --example sync_fs --features sync,rayon -- --path ./
 #### Development
 
 ```bash
-cargo install cargo-criterion
-cargo install cargo-feature-combinations
-brew install taskfile
+mise install
 
 # see a list of development tasks such as `test`, `bench`, or `lint`
 task --list

@@ -33,31 +33,59 @@ full = ["rayon", "sort", "merge", "preserve_order"]
 preserve_order = ["serde_json/preserve_order"]
 merge = []
 sort = ["dep:ordered-float", "dep:indexmap"]
-rayon = ["dep:rayon", "dep:par-dfs"]
+rayon = ["dep:rayon"]
 
-[package.metadata.cargo-feature-combinations]
-exclude_features = ["default", "full"]
+[package.metadata.cargo-fc]
+exclude_features = ["full"]
 
-[lints.rust]
+[lints]
+workspace = true
+
+[workspace]
+
+[workspace.metadata.cargo-fc]
+install_missing_targets = true
+dedupe = true
+aggregate_targets = false
+targets = [
+  "x86_64-unknown-linux-gnu",
+  "x86_64-pc-windows-gnu",
+  "aarch64-apple-darwin",
+]
+
+[workspace.metadata.cargo-fc.subcommands.udeps]
+maximal_features = true
+
+[workspace.lints.rust]
+warnings = { level = "warn", priority = -1 }
 unsafe_code = "deny"
 unused_must_use = "deny"
+missing_docs = "warn"
 
-[lints.clippy]
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
 unwrap_used = "deny"
 expect_used = "deny"
 panic = "deny"
 unreachable = "deny"
 unimplemented = "deny"
 todo = "deny"
+dbg_macro = "deny"
 indexing_slicing = "deny"
+missing_errors_doc = "warn"
+await_holding_lock = "deny"
+allow_attributes_without_reason = "deny"
+map_unwrap_or = "allow"
+assigning_clones = "allow"
+struct_excessive_bools = "allow"
 
 [dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }
-fancy-regex = "0"
-ordered-float = { version = "5", optional = true }
-indexmap = { version = "2", optional = true }
-par-dfs = { version = "0", features = ["sync", "rayon"], optional = true }
-rayon = { version = "1.5", optional = true }
+fancy-regex = "0.19"
+ordered-float = { version = "5.5", optional = true }
+indexmap = { version = "2.14", optional = true }
+rayon = { version = "1.12", optional = true }
 
 [dev-dependencies]
 itertools = "0.15.0"

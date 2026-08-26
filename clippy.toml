@@ -1,0 +1,12 @@
+# Unwrap, expect, panic, and indexing are denied in production but are idiomatic test failures.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+
+# Append to Clippy's built-in list instead of replacing it.
+doc-valid-idents = [".."]
+
+disallowed-macros = [
+  { path = "std::dbg", reason = "remove before commit" },
+]
