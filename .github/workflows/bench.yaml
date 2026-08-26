@@ -31,10 +31,29 @@ jobs:
           cache-on-failure: true
       - name: Benchmark
         run: task bench
+      # criterion writes its top-level index to `report/` and links from there
+      # to sibling benchmark directories, so the whole `target/criterion` tree
+      # is deployed and the site root just redirects into the index.
+      - name: Prepare benchmark report
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          cat >target/criterion/index.html <<'EOF'
+          <!doctype html>
+          <html lang="en">
+            <head>
+              <meta charset="utf-8" />
+              <meta http-equiv="refresh" content="0; url=report/index.html" />
+              <title>serde_json_merge benchmarks</title>
+            </head>
+            <body>
+              <a href="report/index.html">Benchmark report</a>
+            </body>
+          </html>
+          EOF
       - name: Publish benchmark report
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: JamesIves/github-pages-deploy-action@v4
         with:
           branch: gh-pages
-          folder: target/criterion/reports/
+          folder: target/criterion/
           clean: true

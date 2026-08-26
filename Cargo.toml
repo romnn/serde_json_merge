@@ -91,4 +91,4 @@ rayon = { version = "1.12", optional = true }
 itertools = "0.15.0"
 pretty_assertions = "1"
 paste = "1"
-criterion = "0"
+criterion = { version = "0", features = ["html_reports"] }
