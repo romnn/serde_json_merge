@@ -26,23 +26,6 @@ impl Default for Dfs {
     }
 }
 
-// #[cfg(feature = "rayon")]
-// impl super::ParallelTraverser for Dfs {
-//     #[inline]
-//     fn split(&mut self) -> Option<Self> {
-//         let len = self.queue.len();
-//         if len >= 2 {
-//             let split = self.queue.split_off(len / 2);
-//             Some(Self {
-//                 queue: split,
-//                 ..*self
-//             })
-//         } else {
-//             None
-//         }
-//     }
-// }
-
 impl Dfs {
     /// Takes the next value off the queue, or `None` once the limit is reached.
     fn visit(&mut self) -> Option<(usize, IndexPath)> {

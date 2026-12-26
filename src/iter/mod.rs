@@ -4,13 +4,6 @@ pub mod dfs;
 use super::{Index, IndexPath};
 use serde_json::Value;
 
-/// Splits a traversal into independent work units for parallel execution.
-#[cfg(feature = "rayon")]
-pub trait ParallelTraverser: Sized {
-    /// Removes and returns a portion of the traversal when one is available.
-    fn split(&mut self) -> Option<Self>;
-}
-
 /// Controls traversal state for JSON values.
 pub trait Traverser {
     /// Creates a traversal with its default depth and limit.
@@ -80,35 +73,6 @@ where
         }
     }
 }
-
-// #[cfg(feature = "rayon")]
-// impl<'a, T> par_dfs::sync::par::SplittableIterator for KeyValueIter<'a, T>
-// where
-//     T: Traverser + ParallelTraverser,
-// {
-//     fn split(&mut self) -> Option<Self> {
-//         match self.traverser.split() {
-//             Some(split) => Some(Self {
-//                 traverser: split,
-//                 inner: self.inner,
-//             }),
-//             None => None,
-//         }
-//     }
-// }
-
-// #[cfg(feature = "rayon")]
-// impl<'a, T> rayon::iter::IntoParallelIterator for KeyValueIter<'a, T>
-// where
-//     T: Traverser + ParallelTraverser + Send,
-// {
-//     type Iter = par_dfs::sync::par::ParallelSplittableIterator<Self>;
-//     type Item = <Self as Iterator>::Item;
-
-//     fn into_par_iter(self) -> Self::Iter {
-//         par_dfs::sync::par::ParallelSplittableIterator::new(self)
-//     }
-// }
 
 /// Mutates each path and value discovered by a [`Traverser`].
 pub struct KeyValueMutator<'a, T> {

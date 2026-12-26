@@ -108,7 +108,7 @@ tasks:
   test:doc:
     desc: "test cargo workspace documentation"
     cmds:
-      - cargo test --doc --workspace {{.CLI_ARGS}}
+      - cargo test --doc --workspace --all-features {{.CLI_ARGS}}
 
   lint:
     desc: "lint cargo workspace"
