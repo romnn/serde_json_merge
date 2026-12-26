@@ -5,7 +5,7 @@ pub mod sortable_value;
 pub mod values;
 
 use super::index::Path as IndexPath;
-use super::iter::{Iter, Traverser, dfs::Dfs};
+use super::iter::{Iter, dfs::Dfs};
 pub use keys::Sort as Keys;
 use serde_json::Value;
 pub use sortable_value::Ord as ValueOrd;
@@ -42,12 +42,9 @@ pub trait Sort: Keys + Values {
 
     /// Recursively sorts keys and values in place.
     #[inline]
-    fn sort_recursive<T>(&mut self)
-    where
-        T: Traverser,
-    {
-        self.sort_keys_recursive::<T>();
-        self.sort_values_recursive::<T>();
+    fn sort_recursive(&mut self) {
+        self.sort_keys_recursive();
+        self.sort_values_recursive();
     }
 
     /// Sorts keys and values in place using unstable ordering.
@@ -59,12 +56,9 @@ pub trait Sort: Keys + Values {
 
     /// Recursively sorts keys and values in place using unstable ordering.
     #[inline]
-    fn sort_unstable_recursive<T>(&mut self)
-    where
-        T: Traverser,
-    {
-        self.sort_keys_unstable_recursive::<T>();
-        self.sort_values_unstable_recursive::<T>();
+    fn sort_unstable_recursive(&mut self) {
+        self.sort_keys_unstable_recursive();
+        self.sort_values_unstable_recursive();
     }
 
     /// Returns the sorted value.
@@ -78,11 +72,8 @@ pub trait Sort: Keys + Values {
     /// Returns the recursively sorted value.
     #[inline]
     #[must_use]
-    fn sorted_recursive<T>(mut self) -> Self
-    where
-        T: Traverser,
-    {
-        self.sort_recursive::<T>();
+    fn sorted_recursive(mut self) -> Self {
+        self.sort_recursive();
         self
     }
 
@@ -97,11 +88,8 @@ pub trait Sort: Keys + Values {
     /// Returns the recursively unstably sorted value.
     #[inline]
     #[must_use]
-    fn sorted_unstable_recursive<T>(mut self) -> Self
-    where
-        T: Traverser,
-    {
-        self.sort_unstable_recursive::<T>();
+    fn sorted_unstable_recursive(mut self) -> Self {
+        self.sort_unstable_recursive();
         self
     }
 }

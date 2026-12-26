@@ -1,7 +1,6 @@
 //! Key-sorting traits for JSON objects.
 
 use super::IndexPath;
-use crate::iter::{Iter, Traverser};
 use serde_json::{Map, Value};
 use std::cmp::Ordering;
 
@@ -18,25 +17,34 @@ pub trait Sort: Sized {
         F: FnMut(&IndexPath, &Value, &IndexPath, &Value) -> Ordering;
 
     /// Recursively sorts keys with a stable comparison.
-    fn sort_keys_by_recursive<T, F>(&mut self, cmp: &mut F)
+    fn sort_keys_by_recursive<F>(&mut self, cmp: &mut F)
     where
-        T: Traverser,
         F: FnMut(&IndexPath, &Value, &IndexPath, &Value) -> Ordering;
 
     /// Recursively sorts keys with an unstable comparison.
-    fn sort_keys_unstable_by_recursive<T, F>(&mut self, cmp: &mut F)
+    fn sort_keys_unstable_by_recursive<F>(&mut self, cmp: &mut F)
     where
-        T: Traverser,
         F: FnMut(&IndexPath, &Value, &IndexPath, &Value) -> Ordering;
 
-    /// Sorts keys in their natural path order.
-    fn sort_keys(&mut self) {
-        self.sort_keys_by(&mut |ak: &IndexPath, _, bk: &IndexPath, _| Ord::cmp(&ak, &bk));
+    /// Sorts keys in their natural order.
+    fn sort_keys(&mut self);
+
+    /// Recursively sorts keys in their natural order.
+    fn sort_keys_recursive(&mut self);
+
+    /// Sorts keys in their natural order.
+    ///
+    /// The keys of an object are unique, so the result is the same as for [`Self::sort_keys`].
+    fn sort_keys_unstable(&mut self) {
+        self.sort_keys();
     }
 
-    /// Sorts keys in their natural path order using an unstable sort.
-    fn sort_keys_unstable(&mut self) {
-        self.sort_keys_unstable_by(&mut |ak: &IndexPath, _, bk: &IndexPath, _| Ord::cmp(&ak, &bk));
+    /// Recursively sorts keys in their natural order.
+    ///
+    /// The keys of an object are unique, so the result is the same as for
+    /// [`Self::sort_keys_recursive`].
+    fn sort_keys_unstable_recursive(&mut self) {
+        self.sort_keys_recursive();
     }
 
     /// Returns this value after sorting its keys.
@@ -73,65 +81,37 @@ pub trait Sort: Sized {
         self
     }
 
-    /// Recursively sorts keys in their natural path order.
-    fn sort_keys_recursive<T>(&mut self)
-    where
-        T: Traverser,
-    {
-        self.sort_keys_by_recursive::<T, _>(&mut |ak: &IndexPath, _, bk: &IndexPath, _| {
-            Ord::cmp(&ak, &bk)
-        });
-    }
-
-    /// Recursively sorts keys in natural path order using an unstable sort.
-    fn sort_keys_unstable_recursive<T>(&mut self)
-    where
-        T: Traverser,
-    {
-        self.sort_keys_unstable_by_recursive::<T, _>(
-            &mut |ak: &IndexPath, _, bk: &IndexPath, _| Ord::cmp(&ak, &bk),
-        );
-    }
-
     /// Returns this value after recursively sorting its keys.
     #[must_use]
-    fn sorted_keys_recursive<T>(mut self) -> Self
-    where
-        T: Traverser,
-    {
-        self.sort_keys_recursive::<T>();
+    fn sorted_keys_recursive(mut self) -> Self {
+        self.sort_keys_recursive();
         self
     }
 
     /// Returns this value after recursively unstably sorting its keys.
     #[must_use]
-    fn sorted_keys_unstable_recursive<T>(mut self) -> Self
-    where
-        T: Traverser,
-    {
-        self.sort_keys_unstable_recursive::<T>();
+    fn sorted_keys_unstable_recursive(mut self) -> Self {
+        self.sort_keys_unstable_recursive();
         self
     }
 
     /// Returns this value after recursively sorting its keys with `cmp`.
     #[must_use]
-    fn sorted_keys_by_recursive<T, F>(mut self, cmp: &mut F) -> Self
+    fn sorted_keys_by_recursive<F>(mut self, cmp: &mut F) -> Self
     where
-        T: Traverser,
         F: FnMut(&IndexPath, &Value, &IndexPath, &Value) -> Ordering,
     {
-        self.sort_keys_by_recursive::<T, F>(cmp);
+        self.sort_keys_by_recursive(cmp);
         self
     }
 
     /// Returns this value after recursively unstably sorting its keys with `cmp`.
     #[must_use]
-    fn sorted_keys_unstable_by_recursive<T, F>(mut self, cmp: &mut F) -> Self
+    fn sorted_keys_unstable_by_recursive<F>(mut self, cmp: &mut F) -> Self
     where
-        T: Traverser,
         F: FnMut(&IndexPath, &Value, &IndexPath, &Value) -> Ordering,
     {
-        self.sort_keys_unstable_by_recursive::<T, F>(cmp);
+        self.sort_keys_unstable_by_recursive(cmp);
         self
     }
 }
@@ -148,92 +128,117 @@ fn sort_cmp_wrapper<'a, 'b>(
     (ak, av, bk, bv)
 }
 
+/// Applies `cmp` to paths that are relative to `path`.
+fn below<F>(
+    path: &IndexPath,
+    cmp: &mut F,
+) -> impl FnMut(&IndexPath, &Value, &IndexPath, &Value) -> Ordering
+where
+    F: FnMut(&IndexPath, &Value, &IndexPath, &Value) -> Ordering,
+{
+    |ak, av, bk, bv| cmp(&path.clone().join(ak), av, &path.clone().join(bk), bv)
+}
+
+/// Calls `sort` for `map` and every object below it, for the innermost objects first.
 ///
-///
-/// ```
-/// // #[cfg(not(feature = "preserve_order"))]
-/// // use alloc::collections::{btree_map, BTreeMap};
-/// // #[cfg(feature = "preserve_order")]
-/// // use indexmap::{self, IndexMap};
-/// ```
-///
-/// `IndexMap` does implement sorting functions `while BTreeMap` does not.
-///
-/// we copy the data on a best effort
-///
+/// A comparison also gets the values, so the objects inside them have to be sorted before.
+fn sort_map(
+    path: &IndexPath,
+    map: &mut Map<String, Value>,
+    sort: &mut impl FnMut(&IndexPath, &mut Map<String, Value>),
+) {
+    for (key, value) in map.iter_mut() {
+        let mut path = path.clone();
+        path.add(key.clone());
+        sort_objects(&path, value, sort);
+    }
+    sort(path, map);
+}
+
+/// Calls `sort` for every object in `value`, for the innermost objects first.
+fn sort_objects(
+    path: &IndexPath,
+    value: &mut Value,
+    sort: &mut impl FnMut(&IndexPath, &mut Map<String, Value>),
+) {
+    match value {
+        Value::Object(map) => sort_map(path, map, sort),
+        Value::Array(values) => {
+            for (position, value) in values.iter_mut().enumerate() {
+                let mut path = path.clone();
+                path.add(position);
+                sort_objects(&path, value, sort);
+            }
+        }
+        _ => {}
+    }
+}
+
 impl Sort for Map<String, Value> {
+    fn sort_keys(&mut self) {
+        // An inherent method comes before a trait method, so this is the sort of `serde_json`.
+        Map::sort_keys(self);
+    }
+
+    fn sort_keys_recursive(&mut self) {
+        Map::sort_keys(self);
+        self.values_mut().for_each(Value::sort_all_objects);
+    }
+
     fn sort_keys_by<F>(&mut self, cmp: &mut F)
     where
         F: FnMut(&IndexPath, &Value, &IndexPath, &Value) -> Ordering,
     {
-        *self = self.clone().sorted_keys_by::<F>(cmp);
+        let mut entries: Vec<_> = std::mem::take(self).into_iter().collect();
+        entries.sort_by(|a, b| {
+            let (ak, av, bk, bv) = sort_cmp_wrapper(a, b);
+            cmp(&ak, av, &bk, bv)
+        });
+        self.extend(entries);
     }
 
     fn sort_keys_unstable_by<F>(&mut self, cmp: &mut F)
     where
         F: FnMut(&IndexPath, &Value, &IndexPath, &Value) -> Ordering,
     {
-        *self = self.clone().sorted_keys_unstable_by::<F>(cmp);
-    }
-
-    fn sorted_keys_by<F>(self, cmp: &mut F) -> Self
-    where
-        F: FnMut(&IndexPath, &Value, &IndexPath, &Value) -> Ordering,
-    {
-        let mut entries: Vec<_> = self.into_iter().collect();
-        entries.sort_by(|a, b| {
-            let (ak, av, bk, bv) = sort_cmp_wrapper(a, b);
-            cmp(&ak, av, &bk, bv)
-        });
-        entries.into_iter().collect()
-    }
-
-    fn sorted_keys_unstable_by<F>(self, cmp: &mut F) -> Self
-    where
-        F: FnMut(&IndexPath, &Value, &IndexPath, &Value) -> Ordering,
-    {
-        let mut entries: Vec<_> = self.into_iter().collect();
+        let mut entries: Vec<_> = std::mem::take(self).into_iter().collect();
         entries.sort_unstable_by(|a, b| {
             let (ak, av, bk, bv) = sort_cmp_wrapper(a, b);
             cmp(&ak, av, &bk, bv)
         });
-        entries.into_iter().collect()
+        self.extend(entries);
     }
 
-    fn sort_keys_by_recursive<T, F>(&mut self, cmp: &mut F)
+    fn sort_keys_by_recursive<F>(&mut self, cmp: &mut F)
     where
-        T: Traverser,
         F: FnMut(&IndexPath, &Value, &IndexPath, &Value) -> Ordering,
     {
-        *self = self.clone().sorted_keys_by::<F>(cmp);
-        for (key, value) in self.iter_mut() {
-            let idx = IndexPath::new(key.clone());
-            value.sort_keys_by_recursive::<T, _>(&mut |ak, av, bk, bv| {
-                let ak = idx.clone().join(ak);
-                let bk = idx.clone().join(bk);
-                cmp(&ak, av, &bk, bv)
-            });
-        }
+        sort_map(&IndexPath::empty(), self, &mut |path, map| {
+            map.sort_keys_by(&mut below(path, cmp));
+        });
     }
 
-    fn sort_keys_unstable_by_recursive<T, F>(&mut self, cmp: &mut F)
+    fn sort_keys_unstable_by_recursive<F>(&mut self, cmp: &mut F)
     where
-        T: Traverser,
         F: FnMut(&IndexPath, &Value, &IndexPath, &Value) -> Ordering,
     {
-        *self = self.clone().sorted_keys_unstable_by::<F>(cmp);
-        for (key, value) in self.iter_mut() {
-            let idx = IndexPath::new(key.clone());
-            value.sort_keys_unstable_by_recursive::<T, _>(&mut |ak, av, bk, bv| {
-                let ak = idx.clone().join(ak);
-                let bk = idx.clone().join(bk);
-                cmp(&ak, av, &bk, bv)
-            });
-        }
+        sort_map(&IndexPath::empty(), self, &mut |path, map| {
+            map.sort_keys_unstable_by(&mut below(path, cmp));
+        });
     }
 }
 
 impl Sort for Value {
+    fn sort_keys(&mut self) {
+        if let Value::Object(map) = self {
+            map.sort_keys();
+        }
+    }
+
+    fn sort_keys_recursive(&mut self) {
+        self.sort_all_objects();
+    }
+
     fn sort_keys_by<F>(&mut self, cmp: &mut F)
     where
         F: FnMut(&IndexPath, &Value, &IndexPath, &Value) -> Ordering,
@@ -252,34 +257,22 @@ impl Sort for Value {
         }
     }
 
-    fn sort_keys_by_recursive<T, F>(&mut self, cmp: &mut F)
+    fn sort_keys_by_recursive<F>(&mut self, cmp: &mut F)
     where
-        T: Traverser,
         F: FnMut(&IndexPath, &Value, &IndexPath, &Value) -> Ordering,
     {
-        self.mutate_recursive::<T>()
-            .for_each(|idx: &IndexPath, val: &mut Value| {
-                val.sort_keys_by(&mut |ak, av, bk, bv| {
-                    let ak = idx.clone().join(ak);
-                    let bk = idx.clone().join(bk);
-                    cmp(&ak, av, &bk, bv)
-                });
-            });
+        sort_objects(&IndexPath::empty(), self, &mut |path, map| {
+            map.sort_keys_by(&mut below(path, cmp));
+        });
     }
 
-    fn sort_keys_unstable_by_recursive<T, F>(&mut self, cmp: &mut F)
+    fn sort_keys_unstable_by_recursive<F>(&mut self, cmp: &mut F)
     where
-        T: Traverser,
         F: FnMut(&IndexPath, &Value, &IndexPath, &Value) -> Ordering,
     {
-        self.mutate_recursive::<T>()
-            .for_each(|idx: &IndexPath, val: &mut Value| {
-                val.sort_keys_unstable_by(&mut |ak, av, bk, bv| {
-                    let ak = idx.clone().join(ak);
-                    let bk = idx.clone().join(bk);
-                    cmp(&ak, av, &bk, bv)
-                });
-            });
+        sort_objects(&IndexPath::empty(), self, &mut |path, map| {
+            map.sort_keys_unstable_by(&mut below(path, cmp));
+        });
     }
 }
 
@@ -292,7 +285,7 @@ impl Sort for Value {
 mod test {
     use super::*;
     use crate::index;
-    use crate::iter::dfs::Dfs;
+    use crate::sort::ValueOrd;
     use crate::test::assert_eq_ordered;
     use pretty_assertions::assert_eq;
     use serde_json::{Value, json};
@@ -355,8 +348,8 @@ mod test {
             "c": "c",
             "d": { "1": "1", "2": "2" },
         });
-        assert_eq_ordered!(&value.clone().sorted_keys_recursive::<Dfs>(), &expected);
-        assert_eq_ordered!(&value.sorted_keys_unstable_recursive::<Dfs>(), &expected);
+        assert_eq_ordered!(&value.clone().sorted_keys_recursive(), &expected);
+        assert_eq_ordered!(&value.sorted_keys_unstable_recursive(), &expected);
     }
 
     #[test]
@@ -384,10 +377,10 @@ mod test {
             Ord::cmp(ak, bk)
         };
 
-        value.clone().sort_keys_by_recursive::<Dfs, _>(&mut cmp);
+        value.clone().sort_keys_by_recursive(&mut cmp);
         assert_eq!(&*indices.borrow(), &expected);
         indices.borrow_mut().clear();
-        value.sort_keys_unstable_by_recursive::<Dfs, _>(&mut cmp);
+        value.sort_keys_unstable_by_recursive(&mut cmp);
         assert_eq!(&*indices.borrow(), &expected);
     }
 
@@ -410,12 +403,9 @@ mod test {
             "b": "b",
             "a": "a",
         });
+        assert_eq_ordered!(&value.clone().sorted_keys_by_recursive(&mut cmp), &expected);
         assert_eq_ordered!(
-            &value.clone().sorted_keys_by_recursive::<Dfs, _>(&mut cmp),
-            &expected
-        );
-        assert_eq_ordered!(
-            &value.sorted_keys_unstable_by_recursive::<Dfs, _>(&mut cmp),
+            &value.sorted_keys_unstable_by_recursive(&mut cmp),
             &expected
         );
     }
@@ -445,13 +435,34 @@ mod test {
             "a": "c",
             "x": { "2": "1", "1": "2" },
         });
+        assert_eq_ordered!(&value.clone().sorted_keys_by_recursive(&mut cmp), &expected);
         assert_eq_ordered!(
-            &value.clone().sorted_keys_by_recursive::<Dfs, _>(&mut cmp),
+            &value.sorted_keys_unstable_by_recursive(&mut cmp),
             &expected
         );
+    }
+
+    /// A comparison of the values sees the objects below them in their final order.
+    #[test]
+    fn sort_keys_by_recursive_sorts_inner_objects_first() {
+        let value = json!({
+            "a": { "z": 1, "b": 1 },
+            "b": { "c": 1 },
+        });
+        // The outer keys go by their value, the largest first, and the inner ones by their name.
+        let mut cmp = |ak: &IndexPath, av: &Value, bk: &IndexPath, bv: &Value| {
+            if ak.depth() == 1 {
+                ValueOrd::cmp(bv, av)
+            } else {
+                Ord::cmp(ak, bk)
+            }
+        };
         assert_eq_ordered!(
-            &value.sorted_keys_unstable_by_recursive::<Dfs, _>(&mut cmp),
-            &expected
+            value.sorted_keys_by_recursive(&mut cmp),
+            json!({
+                "b": { "c": 1 },
+                "a": { "b": 1, "z": 1 },
+            })
         );
     }
 }
