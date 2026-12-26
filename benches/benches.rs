@@ -51,8 +51,8 @@ fn bench_sort_recursive(c: &mut criterion::Criterion) {
     let value = &*COMPLEX_JSON_1;
     group.bench_function("dfs/sequential", |b| {
         b.iter(|| {
-            use serde_json_merge::{Dfs, Sort};
-            black_box(value.clone()).sort_recursive::<Dfs>();
+            use serde_json_merge::Sort;
+            black_box(value.clone()).sort_recursive();
         });
     });
 

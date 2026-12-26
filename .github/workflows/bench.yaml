@@ -19,8 +19,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v4
+      - uses: jdx/mise-action@v5
         with:
+          auto_update: true
           install: false
           cache: true
           env: false
