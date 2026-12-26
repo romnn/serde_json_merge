@@ -98,8 +98,6 @@ impl Sort for Value {}
 
 #[cfg(test)]
 mod test {
-
-    #[cfg(feature = "preserve_order")]
     #[test]
     fn preserves_order() {
         use crate::test::{assert_eq_ordered, assert_ne_ordered};

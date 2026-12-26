@@ -29,11 +29,11 @@ rustc-args = ["--cfg", "docsrs"]
 
 [features]
 default = ["merge"]
-full = ["rayon", "sort", "merge", "preserve_order"]
+full = ["sort", "merge", "preserve_order"]
 preserve_order = ["serde_json/preserve_order"]
 merge = []
-sort = []
-rayon = ["dep:rayon"]
+# Sorting the keys of a map that is always ordered by key would have no effect.
+sort = ["preserve_order"]
 
 [package.metadata.cargo-fc]
 exclude_features = ["full"]
@@ -81,8 +81,7 @@ assigning_clones = "allow"
 struct_excessive_bools = "allow"
 
 [dependencies]
-serde_json = { version = "1.0.130", features = ["preserve_order"] }
-rayon = { version = "1.12", optional = true }
+serde_json = "1.0.130"
 
 [dev-dependencies]
 itertools = "0.15.0"

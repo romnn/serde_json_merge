@@ -276,7 +276,6 @@ impl Sort for Value {
     }
 }
 
-#[cfg(feature = "preserve_order")]
 #[cfg(test)]
 #[allow(
     clippy::unreachable,

@@ -55,45 +55,6 @@ fn bench_sort_recursive(c: &mut criterion::Criterion) {
             black_box(value.clone()).sort_recursive();
         });
     });
-
-    // #[cfg(feature = "rayon")]
-    // group.bench_function(
-    //     format!("dfs/parallel ({} threads)", rayon::current_num_threads()),
-    //     |b| {
-    //         b.iter(|| {
-    //             use rayon::iter::{ParallelBridge, ParallelIterator};
-    //             use serde_json_merge::{Dfs, Sort, iter::Traverser};
-    //             let traverser = Dfs::new();
-    //             traverser.set_depth(None);
-    //             traverser.set_limit(None);
-    //             traverser.into_par_iter().map(|test: String| {
-    //                 dbg!(test);
-    //             });
-    //             // black_box(value.clone().sorted_recursive::<Dfs>());
-    //             // self.mutate_recursive::<T>()
-    //             //     .for_each(|idx: &IndexPath, val: &mut Value| {
-    //             //         val.sort_keys_by(&mut |ak, av, bk, bv| {
-    //             //             let ak = idx.clone().join(ak);
-    //             //             let bk = idx.clone().join(bk);
-    //             //             cmp(&ak, av, &bk, bv)
-    //             //         });
-    //             //     });
-
-    //             // iter.clone().par_bridge().count()
-    //         })
-    //     },
-    // );
-
-    // #[cfg(feature = "rayon")]
-    // group.bench_function(
-    //     format!("parallel bridge ({} threads)", rayon::current_num_threads()),
-    //     |b| {
-    //         b.iter(|| {
-    //             use rayon::iter::{ParallelBridge, ParallelIterator};
-    //             iter.clone().par_bridge().count()
-    //         })
-    //     },
-    // );
 }
 
 criterion_group!(bench_iter, bench_iter_recursive);

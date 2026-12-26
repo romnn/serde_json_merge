@@ -93,7 +93,7 @@ macro_rules! assert_eq_ordered {
 #[cfg(feature = "sort")]
 pub(crate) use assert_eq_ordered;
 
-#[cfg(all(feature = "sort", feature = "preserve_order"))]
+#[cfg(feature = "sort")]
 macro_rules! assert_ne_ordered {
     ($left:expr, $right:expr $(,)?) => {
         match (&$left, &$right) {
@@ -125,5 +125,5 @@ macro_rules! assert_ne_ordered {
     }
 }
 
-#[cfg(all(feature = "sort", feature = "preserve_order"))]
+#[cfg(feature = "sort")]
 pub(crate) use assert_ne_ordered;
