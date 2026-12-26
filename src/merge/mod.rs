@@ -10,6 +10,8 @@ pub use union::Union;
 /// Merges one JSON value into another.
 pub trait Merge: Sized {
     /// Merges immediate children from `other` into this value.
+    ///
+    /// When both values have an object under the same key, the one of `other` replaces it as a whole.
     fn merge<T>(&mut self, other: &Self)
     where
         T: Traverser;
@@ -20,6 +22,9 @@ pub trait Merge: Sized {
         T: Traverser;
 
     /// Merges immediate children using a caller-provided policy.
+    ///
+    /// The policy returns whether to go on with the children of the value.
+    /// The traversal ends at the immediate children, so the policy has to merge each of them whole.
     fn merge_by<T, F>(&mut self, other: &Self, merge: &mut F)
     where
         T: Traverser,
@@ -84,7 +89,14 @@ impl Merge for Value {
     where
         T: Traverser,
     {
-        self.merge_by::<T, _>(other, &mut merge_func);
+        self.merge_by::<T, _>(other, &mut |idx, this, other| match (&*this, other) {
+            // The traversal ends here, so nothing would fill in the keys of a nested object.
+            (Value::Object(_), Some(Value::Object(object))) if idx.depth() == 1 => {
+                *this = Value::Object(object.clone());
+                false
+            }
+            _ => merge_func(idx, this, other),
+        });
     }
 
     #[inline]
@@ -140,6 +152,8 @@ impl Merge for Value {
 
 fn merge_func(_idx: &IndexPath, this: &mut Value, other: Option<&Value>) -> bool {
     match (this, other) {
+        // a null changes nothing
+        (_, Some(&Value::Null)) => false,
         // add new fields when merging two objects
         (&mut Value::Object(ref mut this), Some(Value::Object(other))) => {
             for k in other.keys() {
@@ -157,8 +171,6 @@ fn merge_func(_idx: &IndexPath, this: &mut Value, other: Option<&Value>) -> bool
             this.extend([other.clone()]);
             false
         }
-        // do not overwrite anything with null
-        (_, Some(&Value::Null)) => false,
         // overwrite this with other
         (this, Some(other)) => {
             *this = other.clone();
@@ -219,5 +231,36 @@ mod test {
         let base = json!("a");
         let merge = json!("b");
         assert_eq!(&base.merged_recursive::<Dfs>(&merge), &merge);
+    }
+
+    #[test]
+    fn merge_replaces_nested_objects_as_a_whole() {
+        let base = json!({
+            "db": { "host": "a", "port": 1 },
+            "tags": ["x"],
+            "kept": 1,
+        });
+        let other = json!({
+            "db": { "user": "u", "port": 2 },
+            "tags": ["y"],
+            "new": { "nested": { "key": 1 } },
+        });
+        assert_eq!(
+            base.merged::<Dfs>(&other),
+            json!({
+                "db": { "user": "u", "port": 2 },
+                "tags": ["x", "y"],
+                "kept": 1,
+                "new": { "nested": { "key": 1 } },
+            })
+        );
+    }
+
+    #[test]
+    fn merge_null_changes_nothing() {
+        let base = json!({ "array": [1], "object": { "a": 1 }, "number": 1 });
+        let other = json!({ "array": null, "object": null, "number": null });
+        assert_eq!(base.clone().merged_recursive::<Dfs>(&other), base);
+        assert_eq!(base.clone().merged::<Dfs>(&other), base);
     }
 }

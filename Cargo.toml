@@ -82,7 +82,6 @@ struct_excessive_bools = "allow"
 
 [dependencies]
 serde_json = { version = "1.0.130", features = ["preserve_order"] }
-fancy-regex = "0.19"
 rayon = { version = "1.12", optional = true }
 
 [dev-dependencies]

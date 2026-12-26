@@ -1,13 +1,10 @@
 //! Index paths and lookup operations for JSON values.
 
-use super::utils;
-use fancy_regex::Regex;
 use serde_json::Value;
-use std::borrow::Borrow;
+use std::borrow::{Borrow, Cow};
 use std::cmp::Ordering;
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
-use std::sync::LazyLock;
 
 /// Identifies whether an index selects an object key or an array position.
 #[derive(Hash, PartialOrd, Ord, PartialEq, Eq, Debug, Clone, Copy)]
@@ -342,6 +339,8 @@ pub trait Index {
     type Value;
 
     /// Looks up a slash-delimited path and returns `None` when it is absent.
+    ///
+    /// A slash that is part of a key is written as `\/`, as in `content/text\/plain`.
     fn get_path<S>(&self, path: S) -> Option<&Self::Value>
     where
         S: Borrow<str>;
@@ -470,31 +469,32 @@ impl Index for Value {
     }
 }
 
-/// Matches slash-delimited paths while respecting escaped separators.
-#[allow(
-    clippy::expect_used,
-    reason = "static regex pattern is known to be valid at compile time"
-)]
-pub static SPLIT_PATH_REGEX: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"((^/)|((?<!\\)/))").expect("valid regex"));
-
-/// Splits a slash-delimited path into non-empty components.
-#[inline]
-pub fn split_path(path: &str) -> impl Iterator<Item = &str> + use<'_> {
-    let finder = SPLIT_PATH_REGEX.find_iter(path);
-    utils::Split::new(finder).filter(|cap| !cap.trim().is_empty())
+/// Splits a slash-delimited path into its non-empty components.
+///
+/// A slash that is part of a component is written as `\/`.
+pub fn split_path(path: &str) -> impl Iterator<Item = Cow<'_, str>> {
+    let mut parts = path.split('/');
+    std::iter::from_fn(move || {
+        let mut component = Cow::Borrowed(parts.next()?);
+        // A part that ends in a backslash was split at an escaped slash.
+        while component.ends_with('\\')
+            && let Some(part) = parts.next()
+        {
+            let component = component.to_mut();
+            component.pop();
+            component.push('/');
+            component.push_str(part);
+        }
+        Some(component)
+    })
+    .filter(|component| !component.is_empty())
 }
 
 /// Reports whether a string contains only decimal digits.
 #[inline]
 pub fn is_integer(s: impl Borrow<str>) -> bool {
-    #[allow(
-        clippy::expect_used,
-        reason = "static regex pattern is known to be valid at compile time"
-    )]
-    static IS_QUOTED_REGEX: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"^\d+$").expect("valid regex"));
-    IS_QUOTED_REGEX.is_match(s.borrow()).unwrap_or(false)
+    let s = s.borrow();
+    !s.is_empty() && s.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 /// Builds a [`Path`] from zero or more object keys or array positions.
@@ -665,32 +665,48 @@ mod test {
     });
 
     #[test]
-    fn test_split_path_regex() {
-        assert_eq!(&split_path("test").collect::<Vec<&str>>(), &vec!["test"]);
+    fn test_split_path() {
+        assert_eq!(&split_path("test").collect::<Vec<_>>(), &vec!["test"]);
         assert_eq!(
-            split_path("hello/world").collect::<Vec<&str>>(),
+            split_path("hello/world").collect::<Vec<_>>(),
             vec!["hello", "world"]
         );
         assert_eq!(
-            split_path("hello/0/world").collect::<Vec<&str>>(),
+            split_path("hello/0/world").collect::<Vec<_>>(),
             vec!["hello", "0", "world"]
         );
         assert_eq!(
-            split_path(r"hello/test\/test/world").collect::<Vec<&str>>(),
-            vec!["hello", "test\\/test", "world"]
+            split_path(r"hello/test\/test/world").collect::<Vec<_>>(),
+            vec!["hello", "test/test", "world"]
         );
         assert_eq!(
-            split_path(r"hello/\/test 0 /world").collect::<Vec<&str>>(),
-            vec!["hello", "\\/test 0 ", "world"]
+            split_path(r"hello/\/test 0 /world").collect::<Vec<_>>(),
+            vec!["hello", "/test 0 ", "world"]
         );
         assert_eq!(
-            split_path(r"hello/\/test 0 /'0'").collect::<Vec<&str>>(),
-            vec!["hello", "\\/test 0 ", "'0'"]
+            split_path(r"hello/\/test 0 /'0'").collect::<Vec<_>>(),
+            vec!["hello", "/test 0 ", "'0'"]
         );
         assert_eq!(
-            split_path(r#"hello/\/test 0 /"0""#).collect::<Vec<&str>>(),
-            vec!["hello", "\\/test 0 ", "\"0\""]
+            split_path(r#"hello/\/test 0 /"0""#).collect::<Vec<_>>(),
+            vec!["hello", "/test 0 ", "\"0\""]
         );
+        // Empty components are dropped, and a backslash elsewhere is part of the key.
+        assert_eq!(
+            split_path(r"/a// /b\/\/\c/d\").collect::<Vec<_>>(),
+            vec!["a", " ", "b//\\c", "d\\"]
+        );
+    }
+
+    #[test]
+    fn test_get_path_escaped_slash() {
+        let mut value = json!({
+            "content": { "text/plain": 1 },
+            "group": { " ": 2 },
+        });
+        assert_eq!(value.get_path(r"content/text\/plain"), Some(&json!(1)));
+        assert_eq!(value.get_path("content/text/plain"), None);
+        assert_eq!(value.get_path_mut("group/ "), Some(&mut json!(2)));
     }
 
     #[test]

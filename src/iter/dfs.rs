@@ -43,6 +43,41 @@ impl Default for Dfs {
 //     }
 // }
 
+impl Dfs {
+    /// Takes the next value off the queue, or `None` once the limit is reached.
+    fn visit(&mut self) -> Option<(usize, IndexPath)> {
+        let next = self.queue.pop_back()?;
+        self.num_visited += 1;
+        self.limit
+            .is_none_or(|limit| self.num_visited <= limit)
+            .then_some(next)
+    }
+
+    /// Queues the children of the value at `index`, the last one first, since the queue is a stack.
+    fn queue_children(&mut self, depth: usize, index: &IndexPath, value: Option<&Value>) {
+        if self.depth.is_some_and(|limit| depth >= limit) {
+            return;
+        }
+        match value {
+            Some(Value::Object(map)) => {
+                self.queue.extend(map.keys().rev().map(|key| {
+                    let mut index = index.clone();
+                    index.add(key.clone());
+                    (depth + 1, index)
+                }));
+            }
+            Some(Value::Array(values)) => {
+                self.queue.extend((0..values.len()).rev().map(|position| {
+                    let mut index = index.clone();
+                    index.add(position);
+                    (depth + 1, index)
+                }));
+            }
+            _ => {}
+        }
+    }
+}
+
 impl Traverser for Dfs {
     #[inline]
     fn new() -> Self {
@@ -78,43 +113,13 @@ impl Traverser for Dfs {
         value: &mut Value,
         mut mutate: impl FnMut(&IndexPath, &mut Value),
     ) -> Option<IndexPath> {
-        match self.queue.pop_back() {
-            Some((depth, index)) => {
-                // check if limit is reached
-                self.num_visited += 1;
-                if self.limit.is_some_and(|l| self.num_visited > l) {
-                    return None;
-                }
-
-                // mutate before adding children to queue
-                if let Some(val) = value.get_index_mut(&index) {
-                    mutate(&index, val);
-                }
-                if self.depth.is_none_or(|d| depth < d) {
-                    // add children
-                    match value.get_index(&index) {
-                        Some(Value::Object(o)) => {
-                            self.queue.extend(o.keys().map(|key| {
-                                let mut index = index.clone();
-                                index.add(key.clone());
-                                (depth + 1, index)
-                            }));
-                        }
-                        Some(Value::Array(arr)) => {
-                            self.queue
-                                .extend(arr.iter().enumerate().rev().map(|(arr_idx, _)| {
-                                    let mut index = index.clone();
-                                    index.add(arr_idx);
-                                    (depth + 1, index)
-                                }));
-                        }
-                        _ => {}
-                    }
-                }
-                Some(index)
-            }
-            None => None,
+        let (depth, index) = self.visit()?;
+        // The mutation decides which children there are.
+        if let Some(value) = value.get_index_mut(&index) {
+            mutate(&index, value);
         }
+        self.queue_children(depth, &index, value.get_index(&index));
+        Some(index)
     }
 
     #[inline]
@@ -123,41 +128,12 @@ impl Traverser for Dfs {
         root: &Value,
         mut process: impl FnMut(&IndexPath, Option<&Value>) -> bool,
     ) -> Option<IndexPath> {
-        match self.queue.pop_back() {
-            Some((depth, index)) => {
-                // check if limit is reached
-                self.num_visited += 1;
-                if self.limit.is_some_and(|l| self.num_visited > l) {
-                    return None;
-                }
-
-                let value = root.get_index(&index);
-                let proceed = process(&index, value);
-                if proceed && self.depth.is_none_or(|d| depth < d) {
-                    // add children
-                    match value {
-                        Some(Value::Object(map)) => {
-                            self.queue.extend(map.keys().rev().map(|key| {
-                                let mut index = index.clone();
-                                index.add(key.clone());
-                                (depth + 1, index)
-                            }));
-                        }
-                        Some(Value::Array(arr)) => {
-                            self.queue
-                                .extend(arr.iter().enumerate().rev().map(|(arr_idx, _)| {
-                                    let mut index = index.clone();
-                                    index.add(arr_idx);
-                                    (depth + 1, index)
-                                }));
-                        }
-                        _ => {}
-                    }
-                }
-                Some(index)
-            }
-            None => None,
+        let (depth, index) = self.visit()?;
+        let value = root.get_index(&index);
+        if process(&index, value) {
+            self.queue_children(depth, &index, value);
         }
+        Some(index)
     }
 
     #[inline]
@@ -287,6 +263,29 @@ mod test {
         );
         assert_eq!(iter_rec!(json!(true), None), vec![(index!(), json!(true))]);
         assert_eq!(iter_rec!(json!(null), None), vec![(index!(), json!(null))]);
+    }
+
+    /// The mutable traversal visits the same paths, so a limit reaches the same values.
+    #[test]
+    fn iter_mut_visits_in_the_order_of_iter() {
+        let mut value = json!({
+            "a": 0,
+            "b": [1, 2],
+            "c": 0,
+            "d": { "x": 0, "y": 0 },
+        });
+        for limit in [None, Some(2), Some(5)] {
+            let expected: Vec<_> = Iter::new(&value)
+                .limit(limit)
+                .into_iter()
+                .map(|(path, _)| path)
+                .collect();
+            let mut mutated = Vec::new();
+            IterMut::new(&mut value)
+                .limit(limit)
+                .for_each(|path, _| mutated.push(path.clone()));
+            assert_eq!(mutated, expected);
+        }
     }
 
     #[test]
