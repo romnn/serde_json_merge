@@ -3,12 +3,14 @@
 use super::Merge;
 use crate::index::Path as IndexPath;
 use crate::iter::Traverser;
-use serde_json::{Map, Value};
+use serde_json::Value;
 use std::borrow::Borrow;
 
 /// Combines multiple JSON values without overwriting existing non-null values.
 pub trait Union: Sized {
     /// Unions every value from `iter` using the default policy.
+    ///
+    /// The union of no values is null.
     #[must_use]
     fn union_all<T, V>(iter: impl IntoIterator<Item = V>) -> Self
     where
@@ -16,6 +18,9 @@ pub trait Union: Sized {
         V: Borrow<Value>;
 
     /// Unions every value from `iter` using a caller-provided policy.
+    ///
+    /// The policy combines each further value with the first one.
+    /// The union of no values is null.
     #[must_use]
     fn union_all_by<T, V, F>(iter: impl IntoIterator<Item = V>, union: &mut F) -> Self
     where
@@ -24,6 +29,8 @@ pub trait Union: Sized {
         F: FnMut(&IndexPath, &mut Value, Option<&Value>) -> bool;
 
     /// Unions immediate children from `other` into this value.
+    ///
+    /// When both values have an object under the same key, this one stays as it is.
     fn union<T>(&mut self, other: &Self)
     where
         T: Traverser;
@@ -73,9 +80,12 @@ impl Union for Value {
         V: Borrow<Value>,
         F: FnMut(&IndexPath, &mut Value, Option<&Value>) -> bool,
     {
-        let mut result = Value::Object(Map::default());
-        for v in values {
-            result.merge_by_recursive::<T, F>(v.borrow(), union);
+        let mut values = values.into_iter();
+        let mut result = values
+            .next()
+            .map_or(Value::Null, |first| first.borrow().clone());
+        for value in values {
+            result.merge_by_recursive::<T, F>(value.borrow(), union);
         }
         result
     }
@@ -85,7 +95,11 @@ impl Union for Value {
     where
         T: Traverser,
     {
-        self.merge_by::<T, _>(other, &mut union_func);
+        self.merge_by::<T, _>(other, &mut |idx, this, other| match (&*this, other) {
+            // The traversal ends here, so nothing would fill in the keys of a nested object.
+            (Value::Object(_), Some(Value::Object(_))) if idx.depth() == 1 => false,
+            _ => union_func(idx, this, other),
+        });
     }
 
     #[inline]
@@ -259,5 +273,28 @@ mod test {
             "new": [ "this is new" ],
         });
         assert_eq!(&base.into_union_recursive::<Dfs>(&merge), &expected);
+    }
+
+    #[test]
+    fn union_keeps_nested_objects() {
+        let base = json!({ "db": { "host": "a" }, "empty": null });
+        let other = json!({ "db": { "user": "u" }, "empty": { "a": 1 }, "new": { "b": 2 } });
+        assert_eq!(
+            base.into_union::<Dfs>(&other),
+            json!({ "db": { "host": "a" }, "empty": { "a": 1 }, "new": { "b": 2 } })
+        );
+    }
+
+    #[test]
+    fn union_all_keeps_values_that_are_no_objects() {
+        assert_eq!(
+            Value::union_all::<Dfs, _>([json!([1]), json!([2])]),
+            json!([1, 2])
+        );
+        assert_eq!(
+            Value::union_all::<Dfs, _>([json!(null), json!("a"), json!("b")]),
+            json!("a")
+        );
+        assert_eq!(Value::union_all::<Dfs, Value>([]), json!(null));
     }
 }

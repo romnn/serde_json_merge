@@ -12,7 +12,6 @@ pub mod merge;
 pub mod sort;
 #[cfg(test)]
 mod test;
-mod utils;
 
 pub use index::{Index, IndexRef, Path as IndexPath};
 pub use iter::Iter;
